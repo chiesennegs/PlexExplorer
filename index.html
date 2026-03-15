@@ -1,0 +1,2873 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PlexExplorer</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@300;400;500&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  /* ── Dark mode (default) ── */
+  :root {
+    --black:       #080808;
+    --surface:     #111111;
+    --surface2:    #181818;
+    --surface3:    #222222;
+    --border:      #2a2a2a;
+    --border2:     #333333;
+    --amber:       #e8a838;
+    --amber-dim:   #a87820;
+    --amber-glow:  rgba(232, 168, 56, 0.08);
+    --text:        #e8e0d0;
+    --text-dim:    #8a8070;
+    --text-muted:  #504840;
+    --red:         #c84040;
+    --green:       #48a870;
+    --blue:        #4080c8;
+    --header-bg:   rgba(8, 8, 8, 0.95);
+    --toolbar-bg:  rgba(8, 8, 8, 0.97);
+    --overlay-bg:  rgba(0, 0, 0, 0.85);
+    --config-overlay-bg: rgba(0, 0, 0, 0.82);
+    --shimmer-color: rgba(232, 168, 56, 0.08);
+    --noise-opacity: 0.4;
+    --badge-movie-fg:   #c87840; --badge-movie-border: #c8784040; --badge-movie-bg: #c8784010;
+    --badge-show-fg:    #4080c8; --badge-show-border:  #4080c840; --badge-show-bg:  #4080c810;
+    --badge-ep-fg:      #4898c8; --badge-ep-border:    #4898c840; --badge-ep-bg:    #4898c810;
+    --badge-artist-fg:  #a060c8; --badge-artist-border:#a060c840; --badge-artist-bg:#a060c810;
+    --badge-album-fg:   #48a870; --badge-album-border: #48a87040; --badge-album-bg: #48a87010;
+    --badge-track-fg:   #60b8a0; --badge-track-border: #60b8a040; --badge-track-bg: #60b8a010;
+  }
+
+  /* ── Light mode ── */
+  [data-theme="light"] {
+    /* Surfaces — warm parchment layering */
+    --black:       #f4f1ec;
+    --surface:     #ffffff;
+    --surface2:    #f5f2ed;
+    --surface3:    #ede9e2;
+    --border:      #ddd8cf;
+    --border2:     #ccc5b9;
+    /* Amber — darkened for readability on light (≥4.5:1 contrast) */
+    --amber:       #b06010;
+    --amber-dim:   #8a4a08;
+    --amber-glow:  rgba(176, 96, 16, 0.07);
+    /* Text — warm dark brown scale */
+    --text:        #1c1814;
+    --text-dim:    #4a4038;
+    --text-muted:  #7a6e62;
+    /* Semantic colors — darkened for light bg */
+    --red:         #b83030;
+    --green:       #2d7a50;
+    --blue:        #2860a8;
+    /* UI chrome */
+    --header-bg:   rgba(244, 241, 236, 0.96);
+    --toolbar-bg:  rgba(244, 241, 236, 0.98);
+    --overlay-bg:  rgba(0, 0, 0, 0.55);
+    --config-overlay-bg: rgba(0, 0, 0, 0.50);
+    --shimmer-color: rgba(176, 96, 16, 0.07);
+    --noise-opacity: 0.15;
+    /* Badge colors — saturated but dark enough for light backgrounds */
+    --badge-movie-fg:   #a05820; --badge-movie-border: #a0582040; --badge-movie-bg: #a0582010;
+    --badge-show-fg:    #2860a8; --badge-show-border:  #2860a840; --badge-show-bg:  #2860a810;
+    --badge-ep-fg:      #1e78a8; --badge-ep-border:    #1e78a840; --badge-ep-bg:    #1e78a810;
+    --badge-artist-fg:  #7840a8; --badge-artist-border:#7840a840; --badge-artist-bg:#7840a810;
+    --badge-album-fg:   #2d7a50; --badge-album-border: #2d7a5040; --badge-album-bg: #2d7a5010;
+    --badge-track-fg:   #1e7868; --badge-track-border: #1e786840; --badge-track-bg: #1e786810;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--black);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: var(--noise-opacity);
+  }
+
+  /* ── HEADER ── */
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 20px 40px;
+    display: flex;
+    align-items: baseline;
+    gap: 20px;
+    position: sticky;
+    top: 0;
+    background: var(--header-bg);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+  .logo { font-family: 'Playfair Display', serif; font-size: 22px; letter-spacing: 0.02em; color: var(--amber); }
+  .logo span { color: var(--text-dim); font-style: italic; font-weight: 400; }
+  .tagline { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-muted); letter-spacing: 0.15em; text-transform: uppercase; margin-left: auto; }
+
+  /* ── UPLOAD ── */
+  #upload-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - 65px); padding: 60px 40px; gap: 0; }
+  .upload-eyebrow { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--amber-dim); margin-bottom: 24px; }
+  .upload-headline { font-family: 'Playfair Display', serif; font-size: clamp(36px, 5vw, 64px); font-weight: 400; text-align: center; line-height: 1.15; margin-bottom: 16px; max-width: 700px; }
+  .upload-headline em { color: var(--amber); font-style: italic; }
+  .upload-sub { color: var(--text-dim); font-size: 15px; text-align: center; margin-bottom: 60px; max-width: 480px; line-height: 1.6; }
+  .drop-zone { width: 100%; max-width: 560px; border: 1px solid var(--border2); border-radius: 4px; padding: 60px 40px; text-align: center; cursor: pointer; transition: all 0.2s; position: relative; background: var(--surface); }
+  .drop-zone::before { content: ''; position: absolute; inset: -1px; border-radius: 4px; background: linear-gradient(135deg, var(--amber-dim), transparent 50%); opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .drop-zone:hover::before, .drop-zone.dragging::before { opacity: 0.3; }
+  .drop-zone:hover, .drop-zone.dragging { border-color: var(--amber-dim); background: var(--surface2); }
+  .drop-icon { font-size: 36px; margin-bottom: 20px; opacity: 0.6; }
+  .drop-text { font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--text-dim); margin-bottom: 8px; letter-spacing: 0.05em; }
+  .drop-hint { font-size: 12px; color: var(--text-muted); }
+  .drop-hint strong { color: var(--amber); font-weight: 500; cursor: pointer; }
+  .drop-hint strong:hover { text-decoration: underline; }
+  #file-input { display: none; }
+  .privacy-note { margin-top: 32px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-muted); letter-spacing: 0.08em; display: flex; align-items: center; gap: 8px; }
+  .privacy-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex-shrink: 0; }
+
+  /* ── LOADING ── */
+  #loading-screen { display: none; flex-direction: column; align-items: center; justify-content: center; min-height: calc(100vh - 65px); gap: 24px; }
+  .loading-label { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--amber); }
+  .loading-bar-wrap { width: 320px; height: 2px; background: var(--border); border-radius: 1px; overflow: hidden; }
+  .loading-bar { height: 100%; background: var(--amber); width: 0%; transition: width 0.3s ease; border-radius: 1px; box-shadow: 0 0 12px var(--amber); }
+  .loading-detail { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-muted); letter-spacing: 0.1em; }
+
+  /* ── STICKY TOOLBAR (#1) ── */
+  #app-screen { display: none; flex-direction: column; min-height: calc(100vh - 65px); }
+
+  .sticky-toolbar {
+    position: sticky;
+    top: 65px;
+    z-index: 90;
+    background: var(--toolbar-bg);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    transition: all 0.25s ease;
+  }
+
+  .sticky-toolbar.collapsed .stats-bar { display: none; }
+  .sticky-toolbar.collapsed .tab-nav { border-top: none; }
+
+  .toolbar-toggle {
+    position: absolute;
+    right: 40px;
+    bottom: -12px;
+    width: 24px;
+    height: 24px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 50%;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    color: var(--text-muted);
+    z-index: 91;
+    transition: all 0.2s;
+    user-select: none;
+  }
+  .toolbar-toggle:hover { color: var(--amber); border-color: var(--amber-dim); }
+  .sticky-toolbar.collapsed .toolbar-toggle { bottom: -12px; }
+
+  .stats-bar {
+    padding: 16px 40px;
+    display: flex;
+    gap: 40px;
+    align-items: center;
+    flex-wrap: wrap;
+    transition: all 0.25s;
+  }
+  .stat { display: flex; flex-direction: column; gap: 3px; }
+  .stat-value { font-family: 'Playfair Display', serif; font-size: 22px; color: var(--amber); line-height: 1; }
+  .stat-label { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); }
+  .stat-divider { width: 1px; height: 32px; background: var(--border2); }
+  .reset-btn { margin-left: auto; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); background: none; border: 1px solid var(--border2); padding: 6px 16px; cursor: pointer; border-radius: 2px; transition: all 0.2s; }
+  .reset-btn:hover { color: var(--amber); border-color: var(--amber-dim); }
+
+  .tab-nav { border-top: 1px solid var(--border); padding: 0 40px; display: flex; }
+  .tab-btn { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); background: none; border: none; border-bottom: 2px solid transparent; padding: 14px 24px; cursor: pointer; transition: all 0.2s; margin-bottom: -1px; }
+  .tab-btn:hover { color: var(--text-dim); }
+  .tab-btn.active { color: var(--amber); border-bottom-color: var(--amber); }
+
+  /* ── TAB CONTENT ── */
+  .tab-content { display: none; padding: 32px 40px; }
+  .tab-content.active { display: block; }
+
+  /* ── FILTERS ── */
+  .filters-row { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; align-items: center; }
+  .search-wrap { position: relative; flex: 1; min-width: 200px; max-width: 360px; }
+  .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); font-size: 13px; pointer-events: none; }
+  .search-input { width: 100%; background: var(--surface2); border: 1px solid var(--border2); color: var(--text); font-family: 'IBM Plex Mono', monospace; font-size: 12px; padding: 9px 12px 9px 34px; border-radius: 2px; outline: none; transition: border-color 0.2s; letter-spacing: 0.03em; }
+  .search-input:focus { border-color: var(--amber-dim); }
+  .search-input::placeholder { color: var(--text-muted); }
+  .filter-select { background: var(--surface2); border: 1px solid var(--border2); color: var(--text-dim); font-family: 'IBM Plex Mono', monospace; font-size: 11px; padding: 9px 12px; border-radius: 2px; outline: none; cursor: pointer; letter-spacing: 0.05em; transition: border-color 0.2s; }
+  .filter-select:focus { border-color: var(--amber-dim); }
+
+  /* ── TABLE ── */
+  .table-wrap { overflow-x: auto; overflow-y: auto; max-height: calc(100vh - 280px); border: 1px solid var(--border); border-radius: 4px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+  thead { position: sticky; top: 0; z-index: 10; }
+  th { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); padding: 12px 16px; text-align: left; white-space: nowrap; cursor: pointer; user-select: none; transition: color 0.2s, background 0.2s; position: sticky; top: 0; background: var(--surface2); border-bottom: 1px solid var(--border2); }
+  th[data-col]:hover { color: var(--amber); background: var(--surface3); }
+  th.sorted { color: var(--amber); background: var(--surface3); border-bottom: 2px solid var(--amber); }
+  th .sort-arrow { margin-left: 5px; font-size: 10px; opacity: 0.4; transition: opacity 0.2s; }
+  th.sorted .sort-arrow { opacity: 1; }
+  th:not([data-col]) { cursor: default; }
+  .col-filter { width: 100%; margin-top: 6px; background: var(--black); border: 1px solid var(--border2); color: var(--text-dim); font-family: 'IBM Plex Mono', monospace; font-size: 10px; padding: 4px 6px; border-radius: 2px; outline: none; transition: border-color 0.2s; letter-spacing: 0.02em; box-sizing: border-box; }
+  .col-filter:focus { border-color: var(--amber-dim); }
+  .col-filter::placeholder { color: var(--text-muted); opacity: 0.7; font-size: 9px; }
+  .col-filter-active { border-color: var(--amber-dim) !important; color: var(--amber) !important; }
+  th.has-filter { background: rgba(232,168,56,0.05); }
+  thead tr.filter-row th { padding: 4px 16px 8px; background: var(--surface2); cursor: default; }
+  thead tr.filter-row th:hover { background: var(--surface2); color: var(--text-muted); }
+
+  tbody tr { transition: background 0.15s; cursor: pointer; }
+  tbody tr:hover { background: var(--amber-glow); }
+
+  td { padding: 12px 16px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 280px; border-bottom: 1px solid var(--border); }
+  td.mono { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-dim); }
+  tbody tr:last-child td { border-bottom: none; }
+  td.genre-cell { max-width: 180px; }
+
+  .badge { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.08em; text-transform: uppercase; padding: 3px 8px; border-radius: 2px; border: 1px solid; }
+  .badge-movie  { color: var(--badge-movie-fg);   border-color: var(--badge-movie-border);   background: var(--badge-movie-bg); }
+  .badge-show   { color: var(--badge-show-fg);    border-color: var(--badge-show-border);    background: var(--badge-show-bg); }
+  .badge-episode{ color: var(--badge-ep-fg);      border-color: var(--badge-ep-border);      background: var(--badge-ep-bg); }
+  .badge-artist { color: var(--badge-artist-fg);  border-color: var(--badge-artist-border);  background: var(--badge-artist-bg); }
+  .badge-album  { color: var(--badge-album-fg);   border-color: var(--badge-album-border);   background: var(--badge-album-bg); }
+  .badge-track  { color: var(--badge-track-fg);   border-color: var(--badge-track-border);   background: var(--badge-track-bg); }
+  .parent-link { color: var(--text-dim); font-size: 12px; cursor: pointer; border-bottom: 1px dotted var(--border2); transition: color 0.15s; }
+  .parent-link:hover { color: var(--amber); border-bottom-color: var(--amber-dim); }
+  .parent-cell { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .modal-parent-link { color: var(--amber); cursor: pointer; text-decoration: none; border-bottom: 1px dotted var(--amber-dim); transition: opacity 0.15s; }
+  .modal-parent-link:hover { opacity: 0.75; }
+  .badge-other { color: var(--text-muted); border-color: var(--border2); background: transparent; }
+
+  .genre-tag { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.06em; color: var(--text-dim); background: var(--surface3); border: 1px solid var(--border2); padding: 2px 6px; border-radius: 2px; margin-right: 3px; white-space: nowrap; }
+
+  .rating-bar { display: flex; align-items: center; gap: 8px; }
+  .rating-fill { height: 3px; background: var(--amber); border-radius: 1px; box-shadow: 0 0 6px rgba(232,168,56,0.4); }
+  .rating-empty { height: 3px; background: var(--border2); border-radius: 1px; }
+  .rating-num { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-muted); min-width: 28px; }
+
+  /* External link */
+  .ext-link { display: inline-flex; align-items: center; gap: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--amber-dim); text-decoration: none; border: 1px solid var(--border2); padding: 3px 8px; border-radius: 2px; transition: all 0.2s; white-space: nowrap; }
+  .ext-link:hover { color: var(--amber); border-color: var(--amber-dim); background: var(--amber-glow); }
+
+  /* ── HISTORY TAB ── */
+  /* history tab now uses shared table styles */
+
+  /* ── STATS TAB ── */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: 4px; padding: 24px; }
+  .stat-card-title { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 20px; }
+  .bar-chart-row { display: flex; flex-direction: column; gap: 10px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; }
+  .bar-label { font-size: 12px; color: var(--text-dim); min-width: 100px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bar-track { flex: 1; height: 4px; background: var(--border2); border-radius: 2px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--amber); border-radius: 2px; transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1); box-shadow: 0 0 8px rgba(232,168,56,0.3); }
+  .bar-count { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-muted); min-width: 36px; text-align: right; }
+  .big-number { font-family: 'Playfair Display', serif; font-size: 48px; color: var(--amber); line-height: 1; margin-bottom: 6px; }
+  .big-number-label { font-size: 13px; color: var(--text-dim); }
+
+  /* ── MODAL ── */
+  #modal-overlay { display: none; position: fixed; inset: 0; background: var(--overlay-bg); z-index: 200; align-items: center; justify-content: center; padding: 40px; backdrop-filter: blur(4px); }
+  #modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border: 1px solid var(--border2); border-radius: 4px; max-width: 720px; width: 100%; max-height: 85vh; overflow-y: auto; position: relative; }
+
+  .modal-header { padding: 28px 32px 20px; border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--surface); z-index: 10; }
+  .modal-type { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--amber-dim); margin-bottom: 4px; }
+  .modal-breadcrumb { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-muted); letter-spacing: 0.06em; margin-bottom: 8px; display: none; }
+  .modal-breadcrumb a { color: var(--amber-dim); text-decoration: none; cursor: pointer; }
+  .modal-breadcrumb a:hover { color: var(--amber); text-decoration: underline; }
+  .modal-title { font-family: 'Playfair Display', serif; font-size: 26px; line-height: 1.2; padding-right: 40px; }
+  .modal-close { position: absolute; top: 20px; right: 20px; background: none; border: none; color: var(--text-muted); font-size: 20px; cursor: pointer; padding: 4px 8px; border-radius: 2px; transition: color 0.2s; font-family: 'IBM Plex Mono', monospace; }
+  .modal-close:hover { color: var(--text); }
+  .modal-body { padding: 24px 32px 32px; }
+
+  /* Poster + metadata layout */
+  .modal-top { display: flex; gap: 24px; margin-bottom: 24px; align-items: flex-start; }
+  .modal-poster { width: 120px; flex-shrink: 0; }
+  .modal-poster img { width: 120px; height: 180px; object-fit: cover; border-radius: 3px; border: 1px solid var(--border2); display: block; }
+  .modal-poster-placeholder { width: 120px; height: 180px; background: var(--surface2); border: 1px solid var(--border); border-radius: 3px; display: flex; align-items: center; justify-content: center; font-size: 28px; opacity: 0.3; }
+  .modal-meta { flex: 1; min-width: 0; }
+
+  .modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  .modal-field { display: flex; flex-direction: column; gap: 4px; }
+  .modal-field-label { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); }
+  .modal-field-value { font-size: 13px; color: var(--text); }
+
+  .modal-genres { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 16px; }
+
+  .modal-ext-links { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 0; }
+
+  .modal-section { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border); }
+  .modal-section-title { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 14px; }
+
+  .modal-summary { font-size: 13px; color: var(--text-dim); line-height: 1.7; white-space: pre-wrap; }
+
+  /* Related titles */
+  .related-list { display: flex; flex-direction: column; gap: 6px; }
+  .related-item { display: flex; align-items: center; gap: 12px; padding: 8px 12px; background: var(--surface2); border-radius: 3px; cursor: pointer; transition: background 0.15s; border: 1px solid transparent; }
+  .related-item:hover { background: var(--surface3); border-color: var(--border2); }
+  .related-title { font-size: 13px; color: var(--text); flex: 1; }
+  .related-year { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-muted); }
+
+  /* View history in modal */
+  .view-history-list { display: flex; flex-direction: column; gap: 4px; }
+  .view-history-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 12px; background: var(--surface2); border-radius: 3px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; }
+  .view-history-date { color: var(--amber-dim); }
+  .view-history-count { color: var(--text-muted); }
+  .view-history-empty { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--text-muted); padding: 12px; text-align: center; }
+
+  /* Pagination */
+  .pagination { display: flex; align-items: center; gap: 8px; margin-top: 20px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; }
+  .page-info { color: var(--text-muted); flex: 1; }
+  .page-btn { background: var(--surface2); border: 1px solid var(--border2); color: var(--text-dim); padding: 6px 14px; cursor: pointer; border-radius: 2px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; transition: all 0.2s; }
+  .page-btn:hover:not(:disabled) { border-color: var(--amber-dim); color: var(--amber); }
+  .page-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .error-box { background: rgba(200,64,64,0.08); border: 1px solid rgba(200,64,64,0.3); border-radius: 4px; padding: 20px 24px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--red); display: none; margin-top: 20px; }
+  .empty-state { text-align: center; padding: 60px 20px; color: var(--text-muted); font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.08em; }
+
+  /* person/chip css moved to Version A block */
+
+  /* Cast/crew pills in modal */
+  .modal-people { display: flex; flex-wrap: wrap; gap: 6px; }
+  .person-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text-dim); background: var(--surface2); border: 1px solid var(--border2); padding: 4px 10px; border-radius: 20px; cursor: pointer; transition: all 0.18s; white-space: nowrap; }
+  .person-pill:hover { color: var(--amber); border-color: var(--amber-dim); background: var(--amber-glow); }
+  .person-pill-role { font-family: 'IBM Plex Mono', monospace; font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); margin-left: 2px; }
+  .person-pill:hover .person-pill-role { color: var(--amber-dim); }
+
+
+  /* ── VERSION A: Chip filter bar ── */
+  .filter-bar { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 16px; flex-wrap: wrap; }
+  .filter-bar-search { position: relative; flex: 1; min-width: 220px; max-width: 400px; }
+  .filter-bar-search input { width: 100%; background: var(--surface2); border: 1px solid var(--border2); color: var(--text); font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; padding: 9px 12px 9px 36px; border-radius: 3px; outline: none; transition: border-color 0.2s; }
+  .filter-bar-search input:focus { border-color: var(--amber-dim); }
+  .filter-bar-search input::placeholder { color: var(--text-muted); }
+  .filter-bar-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
+  .add-filter-btn { display: flex; align-items: center; gap: 6px; background: var(--surface2); border: 1px solid var(--border2); color: var(--text-dim); font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.08em; padding: 9px 14px; border-radius: 3px; cursor: pointer; transition: all 0.2s; white-space: nowrap; position: relative; }
+  .add-filter-btn:hover { border-color: var(--amber-dim); color: var(--amber); }
+  .add-filter-btn.open { border-color: var(--amber-dim); color: var(--amber); background: var(--amber-glow); }
+
+  .filter-popover { position: absolute; top: calc(100% + 6px); left: 0; background: var(--surface2); border: 1px solid var(--border2); border-radius: 3px; min-width: 300px; z-index: 200; box-shadow: 0 12px 32px rgba(0,0,0,0.6); display: none; }
+  .filter-popover.open { display: block; }
+  .filter-popover-inner { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .filter-popover-row { display: flex; gap: 8px; align-items: center; }
+  .filter-popover-label { font-family: 'IBM Plex Mono', monospace; font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted); min-width: 52px; }
+  .filter-popover select, .filter-popover input[type=text] { flex: 1; background: var(--black); border: 1px solid var(--border2); color: var(--text-dim); font-family: 'IBM Plex Mono', monospace; font-size: 11px; padding: 6px 10px; border-radius: 2px; outline: none; transition: border-color 0.2s; }
+  .filter-popover select:focus, .filter-popover input:focus { border-color: var(--amber-dim); }
+  .filter-popover-apply { width: 100%; background: var(--amber-dim); border: none; color: var(--black); font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; padding: 8px; border-radius: 2px; cursor: pointer; margin-top: 4px; transition: background 0.2s; font-weight: 500; }
+  .filter-popover-apply:hover { background: var(--amber); }
+  .filter-popover-hint { font-family: 'IBM Plex Mono', monospace; font-size: 9px; color: var(--text-muted); letter-spacing: 0.06em; margin-top: -4px; }
+
+  .chips-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; min-height: 0; }
+  .chips-row:empty { display: none; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; background: rgba(232,168,56,0.1); border: 1px solid var(--amber-dim); color: var(--amber); padding: 4px 8px 4px 10px; border-radius: 20px; }
+  .chip-label { opacity: 0.55; margin-right: 1px; }
+  .chip-x { cursor: pointer; font-size: 11px; opacity: 0.65; background: none; border: none; color: var(--amber); padding: 0; line-height: 1; transition: opacity 0.15s; }
+  .chip-x:hover { opacity: 1; }
+  .clear-all-btn { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: var(--text-muted); background: none; border: none; cursor: pointer; letter-spacing: 0.06em; text-decoration: underline; padding: 4px 2px; transition: color 0.15s; }
+  .clear-all-btn:hover { color: var(--amber); }
+
+  /* Autocomplete reused inside popover */
+  .popover-autocomplete { position: absolute; left: 0; right: 0; top: 100%; background: var(--surface2); border: 1px solid var(--border2); border-top: none; border-radius: 0 0 2px 2px; max-height: 180px; overflow-y: auto; z-index: 210; display: none; font-family: 'IBM Plex Sans', sans-serif; font-weight: 300; font-size: 13px; }
+  .popover-autocomplete.open { display: block; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--surface); }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+  @media (max-width: 768px) {
+    header { padding: 16px 20px; }
+    .stats-bar, .tab-nav, .tab-content { padding-left: 20px; padding-right: 20px; }
+    .toolbar-toggle { right: 20px; }
+    .history-item { grid-template-columns: 120px 1fr; }
+    .history-duration { display: none; }
+    .modal-grid { grid-template-columns: 1fr; }
+    .modal-top { flex-direction: column; }
+    .modal-poster { width: 100%; }
+    .modal-poster img, .modal-poster-placeholder { width: 100%; height: 200px; }
+    .modal { margin: 0; border-radius: 0; max-height: 100vh; }
+    #modal-overlay { padding: 0; align-items: flex-end; }
+  }
+
+  /* ── POSTER shimmer loading state ── */
+  .modal-poster-loading {
+    width: 120px; height: 180px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; position: relative;
+  }
+  .modal-poster-loading::after {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent 0%, var(--shimmer-color) 50%, transparent 100%);
+    animation: shimmer 1.4s infinite;
+  }
+  @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
+  /* ── CONFIG BUTTON ── */
+  .config-btn {
+    margin-left: auto;
+    background: none;
+    border: 1px solid var(--border2);
+    color: var(--text-muted);
+    font-size: 15px;
+    width: 32px; height: 32px;
+    border-radius: 3px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s;
+    flex-shrink: 0;
+  }
+  .config-btn:hover { color: var(--amber); border-color: var(--amber-dim); }
+  .config-btn.active { color: var(--amber); border-color: var(--amber-dim); background: var(--amber-glow); }
+
+  /* ── CONFIG MODAL ── */
+  #config-overlay {
+    display: none; position: fixed; inset: 0;
+    background: var(--config-overlay-bg);
+    z-index: 300;
+    align-items: center; justify-content: center;
+    padding: 40px;
+    backdrop-filter: blur(4px);
+  }
+  #config-overlay.open { display: flex; }
+  .config-modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    width: 100%; max-width: 520px;
+    position: relative;
+    overflow: hidden;
+  }
+  .config-modal-header {
+    padding: 24px 28px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: flex-start; gap: 12px;
+  }
+  .config-modal-eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: 4px;
+  }
+  .config-modal-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+  }
+  .config-close {
+    position: absolute; top: 16px; right: 16px;
+    background: none; border: none; color: var(--text-muted);
+    font-size: 18px; cursor: pointer; padding: 4px 8px;
+    border-radius: 2px; transition: color 0.2s;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .config-close:hover { color: var(--text); }
+  .config-modal-body { padding: 24px 28px 28px; display: flex; flex-direction: column; gap: 24px; }
+
+  .config-section-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--amber-dim); margin-bottom: 14px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .config-section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .config-field { display: flex; flex-direction: column; gap: 6px; }
+  .config-field-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--text-dim); display: flex; align-items: center; gap: 8px;
+  }
+  .config-field-label a {
+    color: var(--amber-dim); text-decoration: none; font-size: 9px;
+    border-bottom: 1px dotted var(--amber-dim); margin-left: auto; letter-spacing: 0.05em;
+  }
+  .config-field-label a:hover { color: var(--amber); }
+
+  .config-input-wrap { position: relative; display: flex; }
+  .config-input {
+    flex: 1;
+    background: var(--surface2); border: 1px solid var(--border2);
+    color: var(--text); font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px; padding: 9px 40px 9px 12px;
+    border-radius: 2px; outline: none; transition: border-color 0.2s;
+    letter-spacing: 0.03em;
+  }
+  .config-input:focus { border-color: var(--amber-dim); }
+  .config-input.has-value { border-color: rgba(72,168,112,0.5); }
+  .config-input.masked {
+    font-family: 'IBM Plex Mono', monospace;
+    /* Render as large dots — visually identical to password field */
+    -webkit-text-security: disc;
+    text-security: disc;
+    /* Fallback for browsers without text-security */
+    letter-spacing: 0.18em;
+    font-size: 16px;
+  }
+  .config-input-toggle {
+    position: absolute; right: 0; top: 0; bottom: 0; width: 36px;
+    background: none; border: none; color: var(--text-muted);
+    cursor: pointer; font-size: 13px; transition: color 0.2s;
+    display: flex; align-items: center; justify-content: center;
+    padding: 0;
+  }
+  .config-input-toggle:hover { color: var(--amber); }
+  .config-input-toggle svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+
+  .config-status {
+    display: flex; align-items: center; gap: 7px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; min-height: 18px; letter-spacing: 0.04em;
+  }
+  .config-status-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .config-status.ok   .config-status-dot { background: var(--green); }
+  .config-status.ok   { color: var(--green); }
+  .config-status.error .config-status-dot { background: var(--red); }
+  .config-status.error { color: var(--red); }
+  .config-status.idle  .config-status-dot { background: var(--border2); }
+  .config-status.idle  { color: var(--text-muted); }
+  .config-status.checking .config-status-dot { background: var(--amber-dim); animation: pulse 1s infinite; }
+  .config-status.checking { color: var(--amber-dim); }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .config-hint { font-size: 12px; color: var(--text-muted); line-height: 1.6; }
+  .config-hint strong { color: var(--text-dim); font-weight: 400; }
+
+  .config-save-btn {
+    background: var(--amber-dim); border: none; color: var(--black);
+    font-family: 'IBM Plex Mono', monospace; font-size: 11px;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 10px 24px; border-radius: 2px; cursor: pointer;
+    transition: background 0.2s; font-weight: 500; align-self: flex-end;
+  }
+  .config-save-btn:hover { background: var(--amber); }
+  .config-save-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  /* ── Theme toggle switch ── */
+  .theme-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 0;
+  }
+  .theme-field-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--text-dim);
+  }
+  .theme-field-desc {
+    font-size: 12px; color: var(--text-muted); margin-top: 3px;
+    font-family: 'IBM Plex Sans', sans-serif;
+  }
+  .toggle-switch {
+    position: relative; width: 44px; height: 24px; flex-shrink: 0;
+  }
+  .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .toggle-track {
+    position: absolute; inset: 0;
+    background: var(--surface3);
+    border: 1px solid var(--border2);
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .toggle-track::after {
+    content: '';
+    position: absolute;
+    left: 3px; top: 50%; transform: translateY(-50%);
+    width: 16px; height: 16px;
+    background: var(--text-muted);
+    border-radius: 50%;
+    transition: transform 0.2s, background 0.2s;
+  }
+  .toggle-switch input:checked + .toggle-track {
+    background: var(--amber-glow);
+    border-color: var(--amber-dim);
+  }
+  .toggle-switch input:checked + .toggle-track::after {
+    transform: translateY(-50%) translateX(20px);
+    background: var(--amber);
+  }
+  .toggle-switch input:focus-visible + .toggle-track {
+    outline: 2px solid var(--amber-dim);
+    outline-offset: 2px;
+  }
+
+  /* ── Smooth theme transition ── */
+  *, *::before, *::after {
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+  /* But NOT layout/transform/opacity transitions (would interfere with existing ones) */
+  img, .loading-bar, .bar-fill, .toggle-track::after {
+    transition: opacity 0.2s, transform 0.2s, width 0.6s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.2s;
+  }
+
+  /* ── Upload screen footer ── */
+  .upload-footer {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+  .upload-how-to-btn {
+    background: none;
+    border: none;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--amber-dim);
+    cursor: pointer;
+    padding: 0;
+    transition: color 0.2s;
+    text-decoration: none;
+    border-bottom: 1px dotted var(--amber-dim);
+    padding-bottom: 1px;
+  }
+  .upload-how-to-btn:hover { color: var(--amber); border-bottom-color: var(--amber); }
+  .upload-disclaimer {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px;
+    letter-spacing: 0.06em;
+    color: var(--text-muted);
+    text-align: center;
+    max-width: 500px;
+    line-height: 1.7;
+    opacity: 0.7;
+  }
+
+  /* ── How-to modal ── */
+  #howto-overlay {
+    display: none; position: fixed; inset: 0;
+    background: var(--overlay-bg);
+    z-index: 300;
+    align-items: center; justify-content: center;
+    padding: 40px;
+    backdrop-filter: blur(4px);
+  }
+  #howto-overlay.open { display: flex; }
+  .howto-modal {
+    background: var(--surface);
+    border: 1px solid var(--border2);
+    border-radius: 4px;
+    width: 100%; max-width: 600px;
+    max-height: 85vh;
+    overflow-y: auto;
+    position: relative;
+  }
+  .howto-modal-header {
+    padding: 24px 28px 18px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0;
+    background: var(--surface);
+    z-index: 10;
+  }
+  .howto-modal-eyebrow {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: 4px;
+  }
+  .howto-modal-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 20px;
+  }
+  .howto-close {
+    position: absolute; top: 16px; right: 16px;
+    background: none; border: none; color: var(--text-muted);
+    font-size: 18px; cursor: pointer; padding: 4px 8px;
+    border-radius: 2px; transition: color 0.2s;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .howto-close:hover { color: var(--text); }
+  .howto-modal-body {
+    padding: 24px 28px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+  .howto-step {
+    display: flex;
+    gap: 16px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .howto-step:last-child { border-bottom: none; }
+  .howto-step-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    color: var(--amber);
+    line-height: 1;
+    min-width: 28px;
+    padding-top: 2px;
+    flex-shrink: 0;
+  }
+  .howto-step-content { flex: 1; }
+  .howto-step-title {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text);
+    margin-bottom: 6px;
+    font-weight: 500;
+  }
+  .howto-step-body {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.7;
+  }
+  .howto-step-body code {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px;
+    background: var(--surface3);
+    border: 1px solid var(--border2);
+    padding: 1px 5px;
+    border-radius: 2px;
+    color: var(--amber);
+  }
+  .howto-step-body a {
+    color: var(--amber-dim);
+    text-decoration: none;
+    border-bottom: 1px dotted var(--amber-dim);
+  }
+  .howto-step-body a:hover { color: var(--amber); }
+  .howto-note {
+    margin-top: 20px;
+    padding: 14px 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-left: 3px solid var(--amber-dim);
+    border-radius: 2px;
+    font-size: 12px;
+    color: var(--text-muted);
+    line-height: 1.7;
+  }
+  .howto-note strong { color: var(--text-dim); font-weight: 400; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Plex<span>Explorer</span></div>
+  <div class="tagline">Local · Private · No Upload</div>
+  <button class="config-btn" id="config-btn" title="Settings">⚙</button>
+</header>
+
+<!-- UPLOAD -->
+<div id="upload-screen">
+  <div class="upload-eyebrow">— SQLite Database Explorer —</div>
+  <h1 class="upload-headline">Your <em>entire</em> Plex library,<br>beautifully surfaced.</h1>
+  <p class="upload-sub">Drop your exported Plex SQLite database to explore metadata, viewing history, ratings, and more — entirely in your browser.</p>
+  <div class="drop-zone" id="drop-zone">
+    <div class="drop-icon">◈</div>
+    <div class="drop-text">Drop your .db file here</div>
+    <div class="drop-hint">or <strong id="browse-link">browse to select</strong> — up to 500MB supported</div>
+  </div>
+  <input type="file" id="file-input" accept=".db,.sqlite,.sqlite3">
+  <div class="privacy-note"><div class="privacy-dot"></div>Your file never leaves your device — all processing happens locally in your browser</div>
+  <div class="upload-footer">
+    <button class="upload-how-to-btn" id="how-to-btn">How do I get my Plex database? ↗</button>
+    <div class="upload-disclaimer">PlexExplorer is an independent project and is not affiliated with, endorsed by, or associated with Plex Inc. or the Plex™ product.</div>
+  </div>
+  <div class="error-box" id="error-box"></div>
+</div>
+
+<!-- HOW-TO MODAL -->
+<div id="howto-overlay">
+  <div class="howto-modal">
+    <div class="howto-modal-header">
+      <div class="howto-modal-eyebrow">PlexExplorer</div>
+      <div class="howto-modal-title">Exporting your Plex database</div>
+      <button class="howto-close" id="howto-close">✕</button>
+    </div>
+    <div class="howto-modal-body">
+      <div class="howto-step">
+        <div class="howto-step-num">1</div>
+        <div class="howto-step-content">
+          <div class="howto-step-title">Open your Plex server in a browser</div>
+          <div class="howto-step-body">
+            Head to <a href="https://app.plex.tv" target="_blank" rel="noopener">app.plex.tv</a>
+            or your local server directly at <code>http://localhost:32400/web</code>.
+            Sign in with your Plex account if prompted.
+          </div>
+        </div>
+      </div>
+      <div class="howto-step">
+        <div class="howto-step-num">2</div>
+        <div class="howto-step-content">
+          <div class="howto-step-title">Go to Settings</div>
+          <div class="howto-step-body">
+            Click the wrench icon (⚒) in the top-right corner of the Plex Web UI to open
+            Server Settings. Make sure you’re viewing your <strong>server’s</strong> settings,
+            not your account settings.
+          </div>
+        </div>
+      </div>
+      <div class="howto-step">
+        <div class="howto-step-num">3</div>
+        <div class="howto-step-content">
+          <div class="howto-step-title">Open Troubleshooting</div>
+          <div class="howto-step-body">
+            In the left sidebar, scroll to the <strong>Manage</strong> section near the bottom
+            and click <strong>Troubleshooting</strong>.
+          </div>
+        </div>
+      </div>
+      <div class="howto-step">
+        <div class="howto-step-num">4</div>
+        <div class="howto-step-content">
+          <div class="howto-step-title">Download the database</div>
+          <div class="howto-step-body">
+            Click the <strong>Download Database</strong> button. Plex will package up a snapshot
+            of its database and your browser will download a <code>.zip</code> file with a
+            long system-generated name — that’s normal.
+          </div>
+        </div>
+      </div>
+      <div class="howto-step">
+        <div class="howto-step-num">5</div>
+        <div class="howto-step-content">
+          <div class="howto-step-title">Unzip and load it here</div>
+          <div class="howto-step-body">
+            Extract the <code>.zip</code>. Inside you’ll find a <code>.db</code> file —
+            drag and drop it onto the upload area on this page, or click to browse for it.
+            Everything is processed entirely in your browser; nothing leaves your device.
+          </div>
+        </div>
+      </div>
+      <div class="howto-note">
+        <strong>Tip:</strong> The built-in Download Database button creates a clean, consistent
+        snapshot — it’s the safest way to get the file and works regardless of your
+        operating system or where Plex is hosted. You can repeat the process anytime you want
+        a fresh picture of your library.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LOADING -->
+<div id="loading-screen">
+  <div class="loading-label" id="loading-label">Opening database…</div>
+  <div class="loading-bar-wrap"><div class="loading-bar" id="loading-bar"></div></div>
+  <div class="loading-detail" id="loading-detail">Initializing SQLite engine</div>
+</div>
+
+<!-- APP -->
+<div id="app-screen">
+  <!-- Sticky collapsible toolbar -->
+  <div class="sticky-toolbar" id="sticky-toolbar">
+    <div class="stats-bar">
+      <div class="stat"><div class="stat-value" id="stat-total">—</div><div class="stat-label">Total Items</div></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><div class="stat-value" id="stat-movies">—</div><div class="stat-label">Movies</div></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><div class="stat-value" id="stat-shows">—</div><div class="stat-label">TV Shows</div></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><div class="stat-value" id="stat-episodes">—</div><div class="stat-label">Episodes</div></div>
+      <div class="stat-divider"></div>
+      <div class="stat"><div class="stat-value" id="stat-history">—</div><div class="stat-label">Plays Logged</div></div>
+      <button class="reset-btn" id="reset-btn">✕ New Database</button>
+    </div>
+    <nav class="tab-nav">
+      <button class="tab-btn active" data-tab="library">Library</button>
+      <button class="tab-btn" data-tab="history">History</button>
+      <button class="tab-btn" data-tab="stats">Insights</button>
+    </nav>
+    <div class="toolbar-toggle" id="toolbar-toggle" title="Collapse/expand">▲</div>
+  </div>
+
+  <!-- LIBRARY TAB -->
+  <div class="tab-content active" id="tab-library">
+    <div class="filter-bar">
+      <div class="filter-bar-search">
+        <span class="filter-bar-search-icon">⌕</span>
+        <input type="text" id="lib-search" placeholder="Search titles…" autocomplete="off">
+      </div>
+      <div style="position:relative">
+        <button class="add-filter-btn" id="add-filter-btn">＋ Add Filter</button>
+        <div class="filter-popover" id="filter-popover">
+          <div class="filter-popover-inner">
+            <div class="filter-popover-row">
+              <span class="filter-popover-label">Field</span>
+              <select id="fp-field">
+                <option value="type">Media Type</option>
+                <option value="genre">Genre</option>
+                <option value="year">Release Year</option>
+                <option value="rating">Rating</option>
+                <option value="added">Year Added</option>
+                <option value="duration">Runtime (min)</option>
+                <option value="actor">Actor</option>
+                <option value="director">Director</option>
+                <option value="writer">Writer</option>
+              </select>
+            </div>
+            <div class="filter-popover-row" id="fp-value-row">
+              <span class="filter-popover-label">Value</span>
+              <div style="flex:1;position:relative">
+                <input type="text" id="fp-value" placeholder="value or min–max" autocomplete="off">
+                <div class="popover-autocomplete" id="fp-autocomplete"></div>
+              </div>
+            </div>
+            <div class="filter-popover-row" id="fp-type-row" style="display:none">
+              <span class="filter-popover-label">Type</span>
+              <select id="fp-type-select">
+                <option value="1">Movie</option>
+                <option value="2">Show</option>
+                <option value="3">Season</option>
+                <option value="4">Episode</option>
+                <option value="8">Artist</option>
+                <option value="9">Album</option>
+                <option value="10">Track</option>
+              </select>
+            </div>
+            <div class="filter-popover-row" id="fp-genre-row" style="display:none">
+              <span class="filter-popover-label">Genre</span>
+              <select id="fp-genre-select"></select>
+            </div>
+            <div class="filter-popover-hint" id="fp-hint"></div>
+            <button class="filter-popover-apply" id="fp-apply">Apply Filter</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="chips-row" id="lib-chips"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-col="title">Title <span class="sort-arrow">↕</span></th>
+            <th data-col="type">Media Type <span class="sort-arrow">↕</span></th>
+            <th data-col="parent">Series / Album <span class="sort-arrow">↕</span></th>
+            <th data-col="year">Release Year <span class="sort-arrow">↕</span></th>
+            <th data-col="genre">Genres <span class="sort-arrow">↕</span></th>
+            <th data-col="rating">Rating <span class="sort-arrow">↕</span></th>
+            <th data-col="added">Date Added <span class="sort-arrow">↕</span></th>
+            <th data-col="duration">Runtime <span class="sort-arrow">↕</span></th>
+            <th>External Links</th>
+          </tr>
+        </thead>
+        <tbody id="lib-tbody"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <div class="page-info" id="lib-page-info"></div>
+      <button class="page-btn" id="lib-prev">← Prev</button>
+      <button class="page-btn" id="lib-next">Next →</button>
+    </div>
+  </div>
+
+  <!-- HISTORY TAB -->
+  <div class="tab-content" id="tab-history">
+    <div class="filter-bar">
+      <div class="filter-bar-search">
+        <span class="filter-bar-search-icon">⌕</span>
+        <input type="text" id="hist-search" placeholder="Search history…" autocomplete="off">
+      </div>
+      <div style="position:relative">
+        <button class="add-filter-btn" id="hadd-filter-btn">＋ Add Filter</button>
+        <div class="filter-popover" id="hfilter-popover">
+          <div class="filter-popover-inner">
+            <div class="filter-popover-row">
+              <span class="filter-popover-label">Field</span>
+              <select id="hfp-field">
+                <option value="type">Media Type</option>
+                <option value="year">Year Watched</option>
+                <option value="actor">Actor</option>
+                <option value="director">Director</option>
+                <option value="writer">Writer</option>
+              </select>
+            </div>
+            <div class="filter-popover-row" id="hfp-value-row">
+              <span class="filter-popover-label">Value</span>
+              <div style="flex:1;position:relative">
+                <input type="text" id="hfp-value" placeholder="value or min–max" autocomplete="off">
+                <div class="popover-autocomplete" id="hfp-autocomplete"></div>
+              </div>
+            </div>
+            <div class="filter-popover-row" id="hfp-type-row" style="display:none">
+              <span class="filter-popover-label">Type</span>
+              <select id="hfp-type-select">
+                <option value="1">Movie</option>
+                <option value="2">Show</option>
+                <option value="4">Episode</option>
+              </select>
+            </div>
+            <button class="filter-popover-apply" id="hfp-apply">Apply Filter</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="chips-row" id="hist-chips"></div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-hcol="viewed_at">Date Watched <span class="sort-arrow">↕</span></th>
+            <th data-hcol="title">Title <span class="sort-arrow">↕</span></th>
+            <th data-hcol="grandparent_title">Series / Album / Artist <span class="sort-arrow">↕</span></th>
+            <th data-hcol="metadata_type">Media Type <span class="sort-arrow">↕</span></th>
+          </tr>
+        </thead>
+        <tbody id="hist-tbody"></tbody>
+      </table>
+    </div>
+    <div class="pagination">
+      <div class="page-info" id="hist-page-info"></div>
+      <button class="page-btn" id="hist-prev">← Prev</button>
+      <button class="page-btn" id="hist-next">Next →</button>
+    </div>
+  </div>
+
+  <!-- STATS TAB -->
+  <div class="tab-content" id="tab-stats">
+    <div class="stats-grid" id="stats-grid"></div>
+  </div>
+</div>
+
+<!-- CONFIG MODAL -->
+<div id="config-overlay">
+  <div class="config-modal">
+    <div class="config-modal-header">
+      <div>
+        <div class="config-modal-eyebrow">PlexExplorer</div>
+        <div class="config-modal-title">Settings</div>
+      </div>
+      <button class="config-close" id="config-close">✕</button>
+    </div>
+    <div class="config-modal-body">
+      <div>
+        <div class="config-section-title">Appearance</div>
+        <div class="config-field">
+          <div class="theme-field">
+            <div>
+              <div class="theme-field-label">Light Mode</div>
+              <div class="theme-field-desc">Switch between dark and light themes</div>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="config-theme-toggle">
+              <div class="toggle-track"></div>
+            </label>
+          </div>
+        </div>
+      </div>
+
+            <div>
+        <div class="config-section-title">Movie &amp; TV Posters</div>
+        <div class="config-field">
+          <div class="config-field-label">
+            TMDB API Key (v3 auth)
+            <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Get free key ↗</a>
+          </div>
+          <div class="config-input-wrap">
+            <input class="config-input masked" id="config-tmdb-key" type="text"
+              placeholder="Paste your TMDB API key…" autocomplete="new-password"
+              autocorrect="off" autocapitalize="off" spellcheck="false"
+              data-lpignore="true" data-form-type="other">
+            <button class="config-input-toggle" id="config-tmdb-toggle" title="Reveal key" aria-label="Reveal API key">
+              <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+          <div class="config-status idle" id="config-tmdb-status">
+            <div class="config-status-dot"></div>
+            <span id="config-tmdb-status-text">No key saved</span>
+          </div>
+          <div class="config-hint">
+            Used to fetch <strong>movie posters and TV show artwork</strong> for the detail modal.
+            Free TMDB accounts include unlimited image requests. Your key is stored only in
+            <strong>localStorage</strong> — it never leaves your browser.
+          </div>
+        </div>
+      </div>
+      <button class="config-save-btn" id="config-save-btn">Save Settings</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div id="modal-overlay">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-type" id="modal-type"></div>
+      <div class="modal-breadcrumb" id="modal-breadcrumb"></div>
+      <div class="modal-title" id="modal-title"></div>
+      <button class="modal-close" id="modal-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-top">
+        <div class="modal-poster" id="modal-poster"></div>
+        <div class="modal-meta">
+          <div class="modal-grid" id="modal-grid"></div>
+          <div class="modal-genres" id="modal-genres"></div>
+          <div class="modal-ext-links" id="modal-ext-links"></div>
+        </div>
+      </div>
+      <div class="modal-summary" id="modal-summary"></div>
+      <div class="modal-section" id="modal-cast-section" style="display:none">
+        <div class="modal-section-title">Cast &amp; Crew</div>
+        <div id="modal-cast"></div>
+      </div>
+      <div class="modal-section" id="modal-history-section" style="display:none">
+        <div class="modal-section-title">Viewing History</div>
+        <div class="view-history-list" id="modal-history-list"></div>
+      </div>
+      <div class="modal-section" id="modal-albums-section" style="display:none">
+        <div class="modal-section-title">Albums</div>
+        <div class="related-list" id="modal-albums-list"></div>
+      </div>
+      <div class="modal-section" id="modal-related-section" style="display:none">
+        <div class="modal-section-title">Related Titles</div>
+        <div class="related-list" id="modal-related-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<script>
+// ── Theme (runs immediately to avoid FOUC) ──
+(function() {
+  const saved = localStorage.getItem('plex-explorer-theme') || 'dark';
+  if (saved === 'light') document.documentElement.setAttribute('data-theme', 'light');
+})();
+
+
+// ── State ──
+let db = null;
+let allMedia = [];
+let allHistory = [];
+let genreMap = {};      // id -> [genre strings]
+let extIdMap = {};      // id -> {imdb, tvdb, tmdb, musicbrainz, ...}
+let libFiltered = [];
+let histFiltered = [];
+let libPage = 0;
+let histPage = 0;
+const PAGE_SIZE = 50;
+let libSort = { col: 'title', dir: 1 };
+let libChips = []; // [{id, label, field, value, tagType}]
+let histChips = [];
+
+// ── Type helpers ──
+const TYPE_MAP = { 1:'Movie', 2:'Show', 3:'Season', 4:'Episode', 8:'Artist', 9:'Album', 10:'Track' };
+
+function typeBadge(t) {
+  const labels = { 1:'movie', 2:'show', 3:'season', 4:'episode', 8:'artist', 9:'album', 10:'track' };
+  const cls = labels[t] || 'other';
+  return `<span class="badge badge-${cls}">${TYPE_MAP[t] || 'Other'}</span>`;
+}
+
+function fmtDate(ts) {
+  if (!ts) return '—';
+  const d = new Date(ts * 1000);
+  return d.toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+}
+
+function fmtDuration(ms) {
+  if (!ms) return '—';
+  const m = Math.round(ms / 60000);
+  if (m < 60) return `${m}m`;
+  return `${Math.floor(m/60)}h ${m%60}m`;
+}
+
+function fmtNum(n) {
+  if (n === null || n === undefined) return '—';
+  return Number(n).toLocaleString();
+}
+
+function ratingBar(r) {
+  if (!r) return '<span style="color:var(--text-muted);font-family:\'IBM Plex Mono\',monospace;font-size:11px;">—</span>';
+  const pct = Math.min(100, (r / 10) * 100);
+  return `<div class="rating-bar">
+    <div style="flex:1;display:flex;gap:2px">
+      <div class="rating-fill" style="width:${pct}%"></div>
+      <div class="rating-empty" style="flex:1"></div>
+    </div>
+    <div class="rating-num">${Number(r).toFixed(1)}</div>
+  </div>`;
+}
+
+// ── External links (#5) ──
+function buildExtLinks(itemId) {
+  const ids = extIdMap[itemId] || {};
+  const links = [];
+  if (ids.imdb) links.push(`<a class="ext-link" href="https://www.imdb.com/title/${ids.imdb}" target="_blank" rel="noopener">IMDb ↗</a>`);
+  if (ids.tvdb) links.push(`<a class="ext-link" href="https://www.thetvdb.com/?id=${ids.tvdb}&tab=series" target="_blank" rel="noopener">TVDB ↗</a>`);
+  if (ids.tmdb) links.push(`<a class="ext-link" href="https://www.themoviedb.org/movie/${ids.tmdb}" target="_blank" rel="noopener">TMDB ↗</a>`);
+  if (ids.musicbrainz) links.push(`<a class="ext-link" href="https://musicbrainz.org/recording/${ids.musicbrainz}" target="_blank" rel="noopener">MusicBrainz ↗</a>`);
+  return links;
+}
+
+function buildSearchLink(item) {
+  const t = item.metadata_type;
+  const title = item.title || '';
+  const year = item.year ? ' ' + item.year : '';
+
+  if ([1, 2, 3].includes(t)) {
+    const q = encodeURIComponent(title + year);
+    return `<a class="ext-link" href="https://www.imdb.com/find?q=${q}" target="_blank" rel="noopener">Search IMDb ↗</a>`;
+  }
+  if (t === 4) {
+    // Episode: search as "Series Title episode title"
+    const seriesTitle = item.grandparent_title || item.parent_title || '';
+    const q = encodeURIComponent((seriesTitle ? seriesTitle + ' ' : '') + title);
+    return `<a class="ext-link" href="https://www.imdb.com/find?q=${q}" target="_blank" rel="noopener">Search IMDb ↗</a>`;
+  }
+  if (t === 8) {
+    // Artist
+    const q = encodeURIComponent(title);
+    return `<a class="ext-link" href="https://musicbrainz.org/search?query=${q}&type=artist" target="_blank" rel="noopener">Search MB ↗</a>`;
+  }
+  if (t === 9) {
+    // Album: search as "Artist Album"
+    const artistTitle = item.parent_title || '';
+    const q = encodeURIComponent((artistTitle ? artistTitle + ' ' : '') + title);
+    return `<a class="ext-link" href="https://musicbrainz.org/search?query=${q}&type=release" target="_blank" rel="noopener">Search MB ↗</a>`;
+  }
+  if (t === 10) {
+    // Track: search as "Artist Track"
+    const artistTitle = item.grandparent_title || item.parent_title || '';
+    const q = encodeURIComponent((artistTitle ? artistTitle + ' ' : '') + title);
+    return `<a class="ext-link" href="https://musicbrainz.org/search?query=${q}&type=recording" target="_blank" rel="noopener">Search MB ↗</a>`;
+  }
+  return '';
+}
+
+// ── UI toggles ──
+function show(id) { document.getElementById(id).style.display = 'flex'; }
+function hide(id) { document.getElementById(id).style.display = 'none'; }
+function setProgress(pct, label, detail) {
+  document.getElementById('loading-bar').style.width = pct + '%';
+  if (label) document.getElementById('loading-label').textContent = label;
+  if (detail) document.getElementById('loading-detail').textContent = detail;
+}
+
+// ── Toolbar collapse (#1) ──
+const toolbar = document.getElementById('sticky-toolbar');
+const toggleBtn = document.getElementById('toolbar-toggle');
+let toolbarCollapsed = false;
+toggleBtn.addEventListener('click', () => {
+  toolbarCollapsed = !toolbarCollapsed;
+  toolbar.classList.toggle('collapsed', toolbarCollapsed);
+  toggleBtn.textContent = toolbarCollapsed ? '▼' : '▲';
+  toggleBtn.title = toolbarCollapsed ? 'Expand toolbar' : 'Collapse toolbar';
+});
+
+// ── File handling ──
+const dropZone = document.getElementById('drop-zone');
+const fileInput = document.getElementById('file-input');
+document.getElementById('browse-link').addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('click', () => fileInput.click());
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragging'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragging'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('dragging'); const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+
+function showError(msg) { const b = document.getElementById('error-box'); b.textContent = '⚠ ' + msg; b.style.display = 'block'; }
+
+async function loadFile(file) {
+  document.getElementById('error-box').style.display = 'none';
+  if (file.size > 600 * 1024 * 1024) { showError('File exceeds 500MB limit.'); return; }
+  hide('upload-screen');
+  show('loading-screen');
+  try {
+    setProgress(5, 'Reading file…', `${(file.size/1024/1024).toFixed(1)} MB`);
+    const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}` });
+    setProgress(20, 'Loading into memory…', 'This may take a moment for large databases');
+    const buf = await file.arrayBuffer();
+    setProgress(55, 'Opening database…', 'Parsing SQLite structure');
+    db = new SQL.Database(new Uint8Array(buf));
+    setProgress(70, 'Querying media…', 'Reading metadata tables');
+    loadData();
+  } catch(e) {
+    hide('loading-screen');
+    show('upload-screen');
+    showError('Could not open database: ' + e.message);
+    console.error(e);
+  }
+}
+
+function safeQuery(sql, params = []) {
+  try { return db.exec(sql, params); } catch(e) { console.warn('Query failed:', sql, e); return []; }
+}
+
+function loadData() {
+  setProgress(75, 'Reading library…', 'Fetching media items');
+
+  const tables = safeQuery("SELECT name FROM sqlite_master WHERE type='table'");
+  const tableNames = tables[0] ? tables[0].values.map(r => r[0]) : [];
+
+  // ── Media ──
+  let mediaResult = [];
+  if (tableNames.includes('metadata_items')) {
+    mediaResult = safeQuery(`
+      SELECT mi.id, mi.title, mi.metadata_type, mi.year, mi.rating, mi.added_at, mi.created_at, mi.updated_at,
+             mi.duration, mi.summary, mi.originally_available_at, NULL as user_thumb_url,
+             mi.parent_id,
+             p.title as parent_title, p.metadata_type as parent_type,
+             gp.title as grandparent_title, gp.metadata_type as grandparent_type, gp.id as grandparent_id
+      FROM metadata_items mi
+      LEFT JOIN metadata_items p ON p.id = mi.parent_id
+      LEFT JOIN metadata_items gp ON gp.id = p.parent_id
+      WHERE mi.title IS NOT NULL AND mi.title != ''
+      ORDER BY mi.title LIMIT 500000
+    `);
+  }
+
+  if (!mediaResult || mediaResult.length === 0) {
+    for (const tbl of tableNames) {
+      const cols = safeQuery(`PRAGMA table_info(${tbl})`);
+      if (!cols[0]) continue;
+      const colNames = cols[0].values.map(r => r[1]);
+      if (colNames.includes('title') && (colNames.includes('metadata_type') || colNames.includes('year'))) {
+        const sel = ['id','title','metadata_type','year','rating','added_at','created_at','updated_at','duration','summary']
+          .map(c => colNames.includes(c) ? c : 'NULL as ' + c).join(', ');
+        mediaResult = safeQuery(`SELECT ${sel} FROM ${tbl} WHERE title IS NOT NULL LIMIT 500000`);
+        if (mediaResult.length > 0) break;
+      }
+    }
+  }
+
+  setProgress(80, 'Loading genres…', 'Reading tags');
+
+  // ── Genres (#2) — bulk load all at once ──
+  if (tableNames.includes('tags') && tableNames.includes('taggings')) {
+    const genreResult = safeQuery(`
+      SELECT tg.metadata_item_id, t.tag
+      FROM taggings tg
+      JOIN tags t ON tg.tag_id = t.id
+      WHERE t.tag_type = 1
+      ORDER BY tg.metadata_item_id
+    `);
+    if (genreResult[0]) {
+      genreResult[0].values.forEach(([itemId, tag]) => {
+        if (!genreMap[itemId]) genreMap[itemId] = [];
+        genreMap[itemId].push(tag);
+      });
+    }
+  }
+
+  // ── People map: tagType -> sorted unique names ──
+  window.allPeopleByType = {};
+  if (tableNames.includes('tags')) {
+    const peopleResult = safeQuery(`
+      SELECT DISTINCT tag, tag_type FROM tags WHERE tag_type IN (4, 5, 6) AND tag IS NOT NULL ORDER BY tag
+    `);
+    if (peopleResult[0]) {
+      peopleResult[0].values.forEach(([name, type]) => {
+        if (!window.allPeopleByType[type]) window.allPeopleByType[type] = [];
+        window.allPeopleByType[type].push(name);
+      });
+    }
+  }
+
+  setProgress(85, 'Loading external IDs…', 'Fetching IMDB/TVDB links');
+
+  // ── External IDs (#5) — parse guids from external_metadata_items ──
+  if (tableNames.includes('external_metadata_items')) {
+    const extResult = safeQuery(`
+      SELECT emi.id, emi.guid, mi.id as media_item_id
+      FROM external_metadata_items emi
+      JOIN metadata_items mi ON emi.title = mi.title AND (emi.year = mi.year OR emi.year IS NULL)
+      LIMIT 200000
+    `);
+    // Simpler: query guids directly from metadata_items if it has a guid column
+  }
+
+  // Also check if metadata_items itself has a guid column
+  const miCols = safeQuery("PRAGMA table_info(metadata_items)");
+  const miColNames = miCols[0] ? miCols[0].values.map(r => r[1]) : [];
+  if (miColNames.includes('guid')) {
+    const guidResult = safeQuery(`SELECT id, guid FROM metadata_items WHERE guid IS NOT NULL LIMIT 500000`);
+    if (guidResult[0]) {
+      guidResult[0].values.forEach(([id, guid]) => {
+        if (!guid) return;
+        const ids = {};
+        // imdb://tt1234567
+        const imdb = guid.match(/imdb:\/\/(tt\d+)/);
+        if (imdb) ids.imdb = imdb[1];
+        // thetvdb://12345
+        const tvdb = guid.match(/thetvdb:\/\/(\d+)/);
+        if (tvdb) ids.tvdb = tvdb[1];
+        // themoviedb://12345
+        const tmdb = guid.match(/themoviedb:\/\/(\d+)/);
+        if (tmdb) ids.tmdb = tmdb[1];
+        // musicbrainz
+        const mb = guid.match(/musicbrainz:\/\/([a-z0-9\-]+)/i);
+        if (mb) ids.musicbrainz = mb[1];
+        if (Object.keys(ids).length > 0) extIdMap[id] = ids;
+      });
+    }
+  }
+
+  setProgress(88, 'Reading history…', 'Fetching play records');
+
+  // ── History ──
+  let histResult = [];
+  if (tableNames.includes('metadata_item_views')) {
+    histResult = safeQuery(`
+      SELECT viewed_at, title, metadata_type, grandparent_title, parent_index, "index", NULL as duration
+      FROM metadata_item_views
+      ORDER BY viewed_at DESC
+      LIMIT 100000
+    `);
+  }
+  if ((!histResult || histResult.length === 0) && tableNames.includes('statistics_media')) {
+    histResult = safeQuery(`SELECT at, NULL, NULL, NULL, NULL, NULL, NULL FROM statistics_media ORDER BY at DESC LIMIT 100000`);
+  }
+
+  setProgress(93, 'Building interface…', 'Almost there');
+
+  // Parse
+  if (mediaResult && mediaResult[0]) {
+    const cols = mediaResult[0].columns;
+    allMedia = mediaResult[0].values.map(row => {
+      const obj = {};
+      cols.forEach((c, i) => obj[c] = row[i]);
+      obj.genres = genreMap[obj.id] || [];
+      return obj;
+    });
+  } else { allMedia = []; }
+
+  // ── Episode count map for Shows and Seasons ──
+  window.showEpisodeCounts = {};
+  window.seasonEpisodeCounts = {};
+  if (tableNames.includes('metadata_items')) {
+    const epCountRes = safeQuery(`
+      SELECT seas.parent_id, seas.id, COUNT(ep.id)
+      FROM metadata_items ep
+      JOIN metadata_items seas ON seas.id = ep.parent_id
+      WHERE ep.metadata_type = 4 AND seas.metadata_type = 3
+      GROUP BY seas.id
+    `);
+    if (epCountRes[0]) {
+      epCountRes[0].values.forEach(([showId, seasId, count]) => {
+        window.seasonEpisodeCounts[seasId] = count;
+        window.showEpisodeCounts[showId] = (window.showEpisodeCounts[showId] || 0) + count;
+      });
+    }
+  }
+
+  if (histResult && histResult[0]) {
+    const cols = histResult[0].columns;
+    allHistory = histResult[0].values.map(row => {
+      const obj = {};
+      cols.forEach((c, i) => obj[c] = row[i]);
+      return obj;
+    });
+  } else { allHistory = []; }
+
+  setProgress(100, 'Done!', '');
+
+  // Populate genre filter
+  const allGenres = new Set();
+  allMedia.forEach(m => (m.genres || []).forEach(g => allGenres.add(g)));
+  // genre select populated per-version below
+
+  setupFilterPopovers();
+  // Populate genre select in popover
+  const genrePopSel = document.getElementById('fp-genre-select');
+  if (genrePopSel) { [...allGenres].sort().forEach(g => { const o = document.createElement('option'); o.value=g; o.textContent=g; genrePopSel.appendChild(o); }); }
+
+  setTimeout(() => {
+    hide('loading-screen');
+    buildStats();
+    renderLib();
+    renderHistory();
+    renderInsights();
+    show('app-screen');
+  }, 300);
+}
+
+// ── VERSION A: Chip filter system ──
+
+const PERSON_TAG = { actor: 6, director: 4, writer: 5 };
+const PERSON_LABEL = { actor: 'Actor', director: 'Director', writer: 'Writer' };
+let chipIdCounter = 0;
+
+function getItemIdsForPerson(name, tagType) {
+  const result = safeQuery(`SELECT tg.metadata_item_id FROM taggings tg JOIN tags t ON tg.tag_id = t.id WHERE t.tag = ? AND t.tag_type = ?`, [name, tagType]);
+  const ids = new Set();
+  if (result[0]) result[0].values.forEach(([id]) => ids.add(id));
+  return ids;
+}
+
+// Called from modal person pills
+function applyPersonFilter(name, tagType, roleLabel) {
+  const field = Object.keys(PERSON_TAG).find(k => PERSON_TAG[k] === parseInt(tagType)) || 'actor';
+  addLibChip({ field, label: roleLabel + ': ' + name, value: name, tagType: parseInt(tagType) });
+  switchTab('library');
+  closeModal();
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector('.tab-btn[data-tab="' + tab + '"]').classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+}
+
+// ── Lib chips ──
+function addLibChip(chip) {
+  chip.id = ++chipIdCounter;
+  libChips.push(chip);
+  renderLibChips();
+  libPage = 0; renderLib();
+}
+
+function removeLibChip(id) {
+  libChips = libChips.filter(c => c.id !== id);
+  renderLibChips();
+  libPage = 0; renderLib();
+}
+
+function clearAllLibChips() {
+  libChips = [];
+  document.getElementById('lib-search').value = '';
+  renderLibChips();
+  libPage = 0; renderLib();
+}
+
+function renderLibChips() {
+  const row = document.getElementById('lib-chips');
+  if (!row) return;
+  const chips = libChips.map(c => `
+    <div class="chip">
+      <span class="chip-label">${c.label.split(':')[0]}:</span>
+      <span>${c.label.includes(':') ? c.label.split(':').slice(1).join(':').trim() : c.label}</span>
+      <button class="chip-x" onclick="removeLibChip(${c.id})">✕</button>
+    </div>`).join('');
+  row.innerHTML = chips + (libChips.length > 1 ? '<button class="clear-all-btn" onclick="clearAllLibChips()">Clear all</button>' : '');
+}
+
+// ── Hist chips ──
+function addHistChip(chip) {
+  chip.id = ++chipIdCounter;
+  histChips.push(chip);
+  renderHistChips();
+  histPage = 0; renderHistory();
+}
+
+function removeHistChip(id) {
+  histChips = histChips.filter(c => c.id !== id);
+  renderHistChips();
+  histPage = 0; renderHistory();
+}
+
+function clearAllHistChips() {
+  histChips = [];
+  document.getElementById('hist-search').value = '';
+  renderHistChips();
+  histPage = 0; renderHistory();
+}
+
+function renderHistChips() {
+  const row = document.getElementById('hist-chips');
+  if (!row) return;
+  const chips = histChips.map(c => `
+    <div class="chip">
+      <span class="chip-label">${c.label.split(':')[0]}:</span>
+      <span>${c.label.includes(':') ? c.label.split(':').slice(1).join(':').trim() : c.label}</span>
+      <button class="chip-x" onclick="removeHistChip(${c.id})">✕</button>
+    </div>`).join('');
+  row.innerHTML = chips + (histChips.length > 1 ? '<button class="clear-all-btn" onclick="clearAllHistChips()">Clear all</button>' : '');
+}
+
+// ── Popover UI setup ──
+function setupFilterPopovers() {
+  // ── Library popover ──
+  const btn = document.getElementById('add-filter-btn');
+  const pop = document.getElementById('filter-popover');
+  const fieldEl = document.getElementById('fp-field');
+  const valueEl = document.getElementById('fp-value');
+  const valueRow = document.getElementById('fp-value-row');
+  const typeRow = document.getElementById('fp-type-row');
+  const genreRow = document.getElementById('fp-genre-row');
+  const hintEl = document.getElementById('fp-hint');
+  const acEl = document.getElementById('fp-autocomplete');
+  const applyBtn = document.getElementById('fp-apply');
+  const genreSel = document.getElementById('fp-genre-select');
+
+  const HINTS = { year: 'e.g. 2020 or 2010–2020', rating: 'e.g. 7 or 6–9', added: 'e.g. 2022 or 2019–2023', duration: 'e.g. 90 or 60–120 (minutes)' };
+
+  function updatePopoverFields() {
+    const f = fieldEl.value;
+    const isPerson = ['actor','director','writer'].includes(f);
+    const isType = f === 'type';
+    const isGenre = f === 'genre';
+    const isText = !isPerson && !isType && !isGenre;
+    valueRow.style.display = isText || isPerson ? '' : 'none';
+    typeRow.style.display = isType ? '' : 'none';
+    genreRow.style.display = isGenre ? '' : 'none';
+    hintEl.textContent = HINTS[f] || '';
+    valueEl.placeholder = isPerson ? 'Type a name…' : (HINTS[f] || 'value');
+    valueEl.value = '';
+    acEl.classList.remove('open');
+    acEl.innerHTML = '';
+  }
+
+  fieldEl.addEventListener('change', updatePopoverFields);
+  updatePopoverFields();
+
+  btn.addEventListener('click', () => {
+    const isOpen = pop.classList.contains('open');
+    pop.classList.toggle('open', !isOpen);
+    btn.classList.toggle('open', !isOpen);
+  });
+
+  // Dismiss when focus leaves the whole popover+button area
+  [btn, pop].forEach(el => {
+    el.addEventListener('focusout', e => {
+      setTimeout(() => {
+        if (!btn.contains(document.activeElement) && !pop.contains(document.activeElement)) {
+          pop.classList.remove('open');
+          btn.classList.remove('open');
+        }
+      }, 100);
+    });
+  });
+
+  // Person autocomplete inside popover
+  valueEl.addEventListener('input', () => {
+    const f = fieldEl.value;
+    if (!['actor','director','writer'].includes(f)) { acEl.classList.remove('open'); return; }
+    const tagType = PERSON_TAG[f];
+    const q = valueEl.value.toLowerCase().trim();
+    if (!q) { acEl.classList.remove('open'); return; }
+    const matches = ((window.allPeopleByType||{})[tagType]||[]).filter(p => p.toLowerCase().includes(q)).slice(0,30);
+    if (!matches.length) { acEl.classList.remove('open'); return; }
+    acEl.innerHTML = matches.map(p => {
+      const i = p.toLowerCase().indexOf(q);
+      const hi = p.slice(0,i)+'<mark>'+p.slice(i,i+q.length)+'</mark>'+p.slice(i+q.length);
+      return `<div class="autocomplete-item" data-name="${p.replace(/"/g,'&quot;')}">${hi}</div>`;
+    }).join('');
+    acEl.classList.add('open');
+    acEl.querySelectorAll('.autocomplete-item').forEach(item => {
+      item.addEventListener('mousedown', e => {
+        e.preventDefault();
+        valueEl.value = item.dataset.name;
+        acEl.classList.remove('open');
+        acEl.innerHTML = '';
+      });
+    });
+  });
+
+  applyBtn.addEventListener('click', () => {
+    const f = fieldEl.value;
+    if (f === 'type') {
+      const sel = document.getElementById('fp-type-select');
+      addLibChip({ field: 'type', label: 'Type: ' + sel.options[sel.selectedIndex].text, value: sel.value });
+    } else if (f === 'genre') {
+      const sel = document.getElementById('fp-genre-select');
+      if (!sel.value) return;
+      addLibChip({ field: 'genre', label: 'Genre: ' + sel.value, value: sel.value });
+    } else if (['actor','director','writer'].includes(f)) {
+      const name = valueEl.value.trim();
+      if (!name) return;
+      addLibChip({ field: f, label: PERSON_LABEL[f] + ': ' + name, value: name, tagType: PERSON_TAG[f] });
+    } else {
+      const v = valueEl.value.trim();
+      if (!v) return;
+      const LABELS = { year: 'Year', rating: 'Rating', added: 'Added', duration: 'Runtime' };
+      addLibChip({ field: f, label: (LABELS[f]||f) + ': ' + v, value: v });
+    }
+    valueEl.value = ''; acEl.classList.remove('open');
+    pop.classList.remove('open'); btn.classList.remove('open');
+    updatePopoverFields();
+  });
+
+  valueEl.addEventListener('keydown', e => { if (e.key === 'Enter') applyBtn.click(); });
+
+  // ── History popover ──
+  const hbtn = document.getElementById('hadd-filter-btn');
+  const hpop = document.getElementById('hfilter-popover');
+  const hfieldEl = document.getElementById('hfp-field');
+  const hvalueEl = document.getElementById('hfp-value');
+  const hvalueRow = document.getElementById('hfp-value-row');
+  const htypeRow = document.getElementById('hfp-type-row');
+  const hacEl = document.getElementById('hfp-autocomplete');
+  const happlyBtn = document.getElementById('hfp-apply');
+
+  function updateHPopoverFields() {
+    const f = hfieldEl.value;
+    const isPerson = ['actor','director','writer'].includes(f);
+    const isType = f === 'type';
+    hvalueRow.style.display = isType ? 'none' : '';
+    htypeRow.style.display = isType ? '' : 'none';
+    hvalueEl.placeholder = isPerson ? 'Type a name…' : (f === 'year' ? 'e.g. 2023 or 2020–2023' : 'value');
+    hvalueEl.value = ''; hacEl.classList.remove('open');
+  }
+  hfieldEl.addEventListener('change', updateHPopoverFields);
+  updateHPopoverFields();
+
+  hbtn.addEventListener('click', () => {
+    const isOpen = hpop.classList.contains('open');
+    hpop.classList.toggle('open', !isOpen);
+    hbtn.classList.toggle('open', !isOpen);
+  });
+
+  [hbtn, hpop].forEach(el => {
+    el.addEventListener('focusout', e => {
+      setTimeout(() => {
+        if (!hbtn.contains(document.activeElement) && !hpop.contains(document.activeElement)) {
+          hpop.classList.remove('open');
+          hbtn.classList.remove('open');
+        }
+      }, 100);
+    });
+  });
+
+  hvalueEl.addEventListener('input', () => {
+    const f = hfieldEl.value;
+    if (!['actor','director','writer'].includes(f)) { hacEl.classList.remove('open'); return; }
+    const tagType = PERSON_TAG[f];
+    const q = hvalueEl.value.toLowerCase().trim();
+    if (!q) { hacEl.classList.remove('open'); return; }
+    const matches = ((window.allPeopleByType||{})[tagType]||[]).filter(p => p.toLowerCase().includes(q)).slice(0,30);
+    if (!matches.length) { hacEl.classList.remove('open'); return; }
+    hacEl.innerHTML = matches.map(p => {
+      const i = p.toLowerCase().indexOf(q);
+      const hi = p.slice(0,i)+'<mark>'+p.slice(i,i+q.length)+'</mark>'+p.slice(i+q.length);
+      return `<div class="autocomplete-item" data-name="${p.replace(/"/g,'&quot;')}">${hi}</div>`;
+    }).join('');
+    hacEl.classList.add('open');
+    hacEl.querySelectorAll('.autocomplete-item').forEach(item => {
+      item.addEventListener('mousedown', e => { e.preventDefault(); hvalueEl.value = item.dataset.name; hacEl.classList.remove('open'); hacEl.innerHTML = ''; });
+    });
+  });
+
+  happlyBtn.addEventListener('click', () => {
+    const f = hfieldEl.value;
+    if (f === 'type') {
+      const sel = document.getElementById('hfp-type-select');
+      addHistChip({ field: 'type', label: 'Type: ' + sel.options[sel.selectedIndex].text, value: sel.value });
+    } else if (['actor','director','writer'].includes(f)) {
+      const name = hvalueEl.value.trim();
+      if (!name) return;
+      addHistChip({ field: f, label: PERSON_LABEL[f] + ': ' + name, value: name, tagType: PERSON_TAG[f] });
+    } else {
+      const v = hvalueEl.value.trim();
+      if (!v) return;
+      addHistChip({ field: f, label: (f === 'year' ? 'Year' : f) + ': ' + v, value: v });
+    }
+    hvalueEl.value = ''; hacEl.classList.remove('open');
+    hpop.classList.remove('open'); hbtn.classList.remove('open');
+    updateHPopoverFields();
+  });
+  hvalueEl.addEventListener('keydown', e => { if (e.key === 'Enter') happlyBtn.click(); });
+}
+
+// ── Stats bar ──
+function buildStats() {
+  document.getElementById('stat-total').textContent = fmtNum(allMedia.length);
+  document.getElementById('stat-movies').textContent = fmtNum(allMedia.filter(m => m.metadata_type == 1).length);
+  document.getElementById('stat-shows').textContent = fmtNum(allMedia.filter(m => m.metadata_type == 2).length);
+  document.getElementById('stat-episodes').textContent = fmtNum(allMedia.filter(m => m.metadata_type == 4).length);
+  document.getElementById('stat-history').textContent = fmtNum(allHistory.length);
+}
+
+// ── Library ──
+function parseRangeOrValue(val) {
+  // Returns {min, max, text} — text for substring, min/max for numeric/date range
+  val = val.trim();
+  if (!val) return null;
+  const range = val.match(/^([\d.]+)\s*[-–]\s*([\d.]+)$/);
+  if (range) return { min: parseFloat(range[1]), max: parseFloat(range[2]) };
+  if (/^[\d.]+$/.test(val)) return { exact: parseFloat(val) };
+  return { text: val.toLowerCase() };
+}
+
+function matchesFilter(filter, value) {
+  if (!filter) return true;
+  if (filter.text !== undefined) return String(value||'').toLowerCase().includes(filter.text);
+  const num = parseFloat(value);
+  if (isNaN(num)) return false;
+  if (filter.exact !== undefined) return Math.abs(num - filter.exact) < 0.5;
+  if (filter.min !== undefined && filter.max !== undefined) return num >= filter.min && num <= filter.max;
+  return true;
+}
+
+function getColFilter(id) { return parseRangeOrValue(document.getElementById(id)?.value || ''); }
+
+function getLibFiltered() {
+  const q = (document.getElementById('lib-search')?.value||'').toLowerCase();
+  let data = allMedia;
+  if (q) data = data.filter(m => (m.title||'').toLowerCase().includes(q));
+  for (const chip of libChips) {
+    const f = parseRangeOrValue(chip.value);
+    if (chip.field === 'type') data = data.filter(m => String(m.metadata_type) === chip.value);
+    else if (chip.field === 'genre') data = data.filter(m => (m.genres||[]).includes(chip.value));
+    else if (chip.field === 'year') data = data.filter(m => matchesFilter(f, m.year));
+    else if (chip.field === 'rating') data = data.filter(m => matchesFilter(f, m.rating));
+    else if (chip.field === 'added') data = data.filter(m => { const ts = m.added_at||m.created_at; return ts && matchesFilter(f, new Date(ts*1000).getFullYear()); });
+    else if (chip.field === 'duration') data = data.filter(m => matchesFilter(f, m.duration ? Math.round(m.duration/60000) : 0));
+    else if (['actor','director','writer'].includes(chip.field)) {
+      const ids = getItemIdsForPerson(chip.value, chip.tagType);
+      data = data.filter(m => ids.has(m.id));
+    }
+  }
+
+  data = [...data].sort((a, b) => {
+    let av, bv;
+    switch(libSort.col) {
+      case 'title': av = (a.title||'').toLowerCase(); bv = (b.title||'').toLowerCase(); break;
+      case 'type': av = a.metadata_type || 0; bv = b.metadata_type || 0; break;
+      case 'parent': av = (getParentLabel(a)||'').toLowerCase(); bv = (getParentLabel(b)||'').toLowerCase(); break;
+      case 'year': av = a.year || 0; bv = b.year || 0; break;
+      case 'genre': av = ((a.genres||[])[0]||'').toLowerCase(); bv = ((b.genres||[])[0]||'').toLowerCase(); break;
+      case 'rating': av = a.rating || 0; bv = b.rating || 0; break;
+      case 'added': av = a.added_at || a.created_at || 0; bv = b.added_at || b.created_at || 0; break;
+      case 'duration': av = a.duration || 0; bv = b.duration || 0; break;
+      default: av = ''; bv = '';
+    }
+    if (av < bv) return -libSort.dir;
+    if (av > bv) return libSort.dir;
+    return 0;
+  });
+  return data;
+}
+
+// ── Parent hierarchy helpers ──
+// For Episode (4) or Season (3): show the Series title
+// For Track (10): show Album title
+// For Album (9): show Artist title
+function getParentLabel(m) {
+  const t = m.metadata_type;
+  if (t === 4) {
+    // Episode -> grandparent is the show/series
+    return m.grandparent_title || m.parent_title || null;
+  }
+  if (t === 3) {
+    // Season -> parent is the show
+    return m.parent_title || null;
+  }
+  if (t === 10) {
+    // Track -> parent is Album
+    return m.parent_title || null;
+  }
+  if (t === 9) {
+    // Album -> parent is Artist
+    return m.parent_title || null;
+  }
+  return null;
+}
+
+function getParentId(m) {
+  const t = m.metadata_type;
+  if (t === 4) return m.grandparent_id || m.parent_id || null;
+  if (t === 3 || t === 10 || t === 9) return m.parent_id || null;
+  return null;
+}
+
+function renderLib() {
+  libFiltered = getLibFiltered();
+  const total = libFiltered.length;
+  const start = libPage * PAGE_SIZE;
+  const page = libFiltered.slice(start, start + PAGE_SIZE);
+  const tbody = document.getElementById('lib-tbody');
+
+  if (page.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9"><div class="empty-state">No results found</div></td></tr>';
+  } else {
+    tbody.innerHTML = page.map(m => {
+      const genres = (m.genres||[]).slice(0,2).map(g => `<span class="genre-tag">${g}</span>`).join('');
+      const extLinks = buildExtLinks(m.id);
+      const linkCell = extLinks.length > 0
+        ? extLinks[0]
+        : buildSearchLink(m);
+      const parentLabel = getParentLabel(m);
+      const parentId = getParentId(m);
+      const parentCell = parentLabel
+        ? `<span class="parent-link" data-id="${parentId}" onclick="event.stopPropagation();openModalById(${parentId})" title="${parentLabel.replace(/"/g,'&quot;')}">${parentLabel}</span>`
+        : '<span style="color:var(--text-muted)">—</span>';
+      // Duration cell: for Shows and Seasons show episode count instead of runtime
+      let durationCell;
+      if (m.metadata_type == 2) {
+        const epCount = (window.showEpisodeCounts || {})[m.id];
+        durationCell = epCount != null
+          ? `<span style="color:var(--text-dim);font-size:12px">${fmtNum(epCount)} ep</span>`
+          : '—';
+      } else if (m.metadata_type == 3) {
+        const epCount = (window.seasonEpisodeCounts || {})[m.id];
+        durationCell = epCount != null
+          ? `<span style="color:var(--text-dim);font-size:12px">${fmtNum(epCount)} ep</span>`
+          : '—';
+      } else {
+        durationCell = fmtDuration(m.duration);
+      }
+      return `<tr data-id="${m.id}" class="lib-row">
+        <td title="${(m.title||'').replace(/"/g,'&quot;')}">${m.title || '—'}</td>
+        <td>${typeBadge(m.metadata_type)}</td>
+        <td class="parent-cell">${parentCell}</td>
+        <td class="mono">${m.year || '—'}</td>
+        <td class="genre-cell">${genres || '<span style="color:var(--text-muted)">—</span>'}</td>
+        <td>${ratingBar(m.rating)}</td>
+        <td class="mono">${fmtDate(m.added_at || m.created_at)}</td>
+        <td class="mono">${durationCell}</td>
+        <td onclick="event.stopPropagation()">${linkCell}</td>
+      </tr>`;
+    }).join('');
+
+    tbody.querySelectorAll('.lib-row').forEach(row => {
+      row.addEventListener('click', () => {
+        const item = allMedia.find(m => String(m.id) === String(row.dataset.id));
+        if (item) openModal(item);
+      });
+    });
+  }
+
+  document.getElementById('lib-page-info').textContent =
+    `${fmtNum(Math.min(start+1, total))}–${fmtNum(Math.min(start+PAGE_SIZE, total))} of ${fmtNum(total)} items`;
+  document.getElementById('lib-prev').disabled = libPage === 0;
+  document.getElementById('lib-next').disabled = start + PAGE_SIZE >= total;
+
+  document.querySelectorAll('th[data-col]').forEach(th => {
+    th.classList.toggle('sorted', th.dataset.col === libSort.col);
+    const arrow = th.querySelector('.sort-arrow');
+    if (arrow) arrow.textContent = th.dataset.col === libSort.col ? (libSort.dir === 1 ? '↑' : '↓') : '↕';
+  });
+}
+
+document.getElementById('lib-search').addEventListener('input', () => { libPage = 0; renderLib(); });
+document.getElementById('lib-prev').addEventListener('click', () => { libPage--; renderLib(); });
+document.getElementById('lib-next').addEventListener('click', () => { libPage++; renderLib(); });
+
+document.querySelectorAll('th[data-col]').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.col;
+    if (libSort.col === col) libSort.dir *= -1;
+    else { libSort.col = col; libSort.dir = 1; }
+    libPage = 0; renderLib();
+  });
+});
+
+// ── History ──
+let histSort = { col: 'viewed_at', dir: -1 };
+
+function getHistFiltered() {
+  const q = (document.getElementById('hist-search')?.value||'').toLowerCase();
+  let data = allHistory;
+  if (q) data = data.filter(h => (h.title||'').toLowerCase().includes(q) || (h.grandparent_title||'').toLowerCase().includes(q));
+  for (const chip of histChips) {
+    const f = parseRangeOrValue(chip.value);
+    if (chip.field === 'type') data = data.filter(h => String(h.metadata_type) === chip.value);
+    else if (chip.field === 'year') data = data.filter(h => { return h.viewed_at && matchesFilter(f, new Date(h.viewed_at*1000).getFullYear()); });
+    else if (['actor','director','writer'].includes(chip.field)) {
+      const ids = getItemIdsForPerson(chip.value, chip.tagType);
+      data = data.filter(h => allMedia.some(m => ids.has(m.id) &&
+        ((m.title||'').toLowerCase()===(h.title||'').toLowerCase() ||
+         (m.title||'').toLowerCase()===(h.grandparent_title||'').toLowerCase())));
+    }
+  }
+
+  data = [...data].sort((a, b) => {
+    let av, bv;
+    switch(histSort.col) {
+      case 'viewed_at': av = a.viewed_at || 0; bv = b.viewed_at || 0; break;
+      case 'title': av = (a.title||'').toLowerCase(); bv = (b.title||'').toLowerCase(); break;
+      case 'grandparent_title': av = (a.grandparent_title||'').toLowerCase(); bv = (b.grandparent_title||'').toLowerCase(); break;
+      case 'metadata_type': av = a.metadata_type || 0; bv = b.metadata_type || 0; break;
+      default: av = 0; bv = 0;
+    }
+    if (av < bv) return -histSort.dir;
+    if (av > bv) return histSort.dir;
+    return 0;
+  });
+  return data;
+}
+
+function renderHistory() {
+  histFiltered = getHistFiltered();
+  const total = histFiltered.length;
+  const start = histPage * PAGE_SIZE;
+  const page = histFiltered.slice(start, start + PAGE_SIZE);
+  const tbody = document.getElementById('hist-tbody');
+
+  // Update sort arrows on history headers
+  document.querySelectorAll('th[data-hcol]').forEach(th => {
+    th.classList.toggle('sorted', th.dataset.hcol === histSort.col);
+    const arrow = th.querySelector('.sort-arrow');
+    if (arrow) arrow.textContent = th.dataset.hcol === histSort.col ? (histSort.dir === 1 ? '↑' : '↓') : '↕';
+  });
+
+  if (page.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4"><div class="empty-state">No viewing history found</div></td></tr>';
+  } else {
+    tbody.innerHTML = page.map(h => {
+      // Determine the right label for the context column
+      const t = h.metadata_type;
+      let contextLabel = h.grandparent_title || '—';
+      // For tracks (10), grandparent_title may be the artist; for episodes (4) it's the show
+      // Use the raw value from the DB as-is — it's already the right parent context
+      return `
+      <tr>
+        <td class="mono">${fmtDate(h.viewed_at)}</td>
+        <td title="${(h.title||'').replace(/"/g,'&quot;')}">${h.title || '—'}</td>
+        <td class="mono" style="color:var(--text-dim)">${contextLabel}</td>
+        <td>${typeBadge(h.metadata_type)}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  document.getElementById('hist-page-info').textContent =
+    `${fmtNum(Math.min(start+1, total))}–${fmtNum(Math.min(start+PAGE_SIZE, total))} of ${fmtNum(total)} plays`;
+  document.getElementById('hist-prev').disabled = histPage === 0;
+  document.getElementById('hist-next').disabled = start + PAGE_SIZE >= total;
+}
+
+// History sort clicks
+document.querySelectorAll('th[data-hcol]').forEach(th => {
+  th.addEventListener('click', () => {
+    const col = th.dataset.hcol;
+    if (histSort.col === col) histSort.dir *= -1;
+    else { histSort.col = col; histSort.dir = col === 'viewed_at' ? -1 : 1; }
+    histPage = 0; renderHistory();
+  });
+});
+
+document.getElementById('hist-search').addEventListener('input', () => { histPage = 0; renderHistory(); });
+
+document.getElementById('hist-prev').addEventListener('click', () => { histPage--; renderHistory(); });
+document.getElementById('hist-next').addEventListener('click', () => { histPage++; renderHistory(); });
+
+// ── Insights ──
+function renderInsights() {
+  const grid = document.getElementById('stats-grid');
+  const cards = [];
+
+  const totalMs = allMedia.reduce((s, m) => s + (m.duration || 0), 0);
+  cards.push(`<div class="stat-card"><div class="stat-card-title">Total Runtime</div><div class="big-number">${fmtNum(Math.round(totalMs/3600000))}</div><div class="big-number-label">hours of content</div></div>`);
+
+  const typeCounts = {};
+  allMedia.forEach(m => { const t = TYPE_MAP[m.metadata_type] || 'Other'; typeCounts[t] = (typeCounts[t]||0)+1; });
+  const typeEntries = Object.entries(typeCounts).sort((a,b)=>b[1]-a[1]);
+  const maxType = typeEntries[0] ? typeEntries[0][1] : 1;
+  cards.push(`<div class="stat-card"><div class="stat-card-title">Content Breakdown</div><div class="bar-chart-row">${typeEntries.map(([t,c])=>`<div class="bar-row"><div class="bar-label">${t}</div><div class="bar-track"><div class="bar-fill" style="width:${(c/maxType*100).toFixed(1)}%"></div></div><div class="bar-count">${fmtNum(c)}</div></div>`).join('')}</div></div>`);
+
+  // Top genres
+  const genreCounts = {};
+  allMedia.forEach(m => (m.genres||[]).forEach(g => { genreCounts[g] = (genreCounts[g]||0)+1; }));
+  const genreEntries = Object.entries(genreCounts).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  if (genreEntries.length > 0) {
+    const maxG = genreEntries[0][1];
+    cards.push(`<div class="stat-card"><div class="stat-card-title">Top Genres</div><div class="bar-chart-row">${genreEntries.map(([g,c])=>`<div class="bar-row"><div class="bar-label">${g}</div><div class="bar-track"><div class="bar-fill" style="width:${(c/maxG*100).toFixed(1)}%"></div></div><div class="bar-count">${fmtNum(c)}</div></div>`).join('')}</div></div>`);
+  }
+
+  const yearCounts = {};
+  allMedia.forEach(m => { if (m.year) yearCounts[m.year] = (yearCounts[m.year]||0)+1; });
+  const yearEntries = Object.entries(yearCounts).sort((a,b)=>b[1]-a[1]).slice(0,10).sort((a,b)=>b[0]-a[0]);
+  if (yearEntries.length > 0) {
+    const maxY = Math.max(...yearEntries.map(e=>e[1]));
+    cards.push(`<div class="stat-card"><div class="stat-card-title">Top Years</div><div class="bar-chart-row">${yearEntries.map(([y,c])=>`<div class="bar-row"><div class="bar-label">${y}</div><div class="bar-track"><div class="bar-fill" style="width:${(c/maxY*100).toFixed(1)}%"></div></div><div class="bar-count">${fmtNum(c)}</div></div>`).join('')}</div></div>`);
+  }
+
+  const rated = allMedia.filter(m => m.rating);
+  if (rated.length > 0) {
+    const avg = (rated.reduce((s,m)=>s+parseFloat(m.rating),0)/rated.length).toFixed(2);
+    const buckets = {};
+    rated.forEach(m => { const b = Math.floor(parseFloat(m.rating)); buckets[b] = (buckets[b]||0)+1; });
+    const maxB = Math.max(...Object.values(buckets));
+    cards.push(`<div class="stat-card"><div class="stat-card-title">Rating Distribution — avg ${avg}</div><div class="bar-chart-row">${Object.entries(buckets).sort((a,b)=>b[0]-a[0]).map(([r,c])=>`<div class="bar-row"><div class="bar-label">${r}–${+r+1} ★</div><div class="bar-track"><div class="bar-fill" style="width:${(c/maxB*100).toFixed(1)}%"></div></div><div class="bar-count">${fmtNum(c)}</div></div>`).join('')}</div></div>`);
+  }
+
+  if (allHistory.length > 0) {
+    const months = {};
+    allHistory.forEach(h => { if (!h.viewed_at) return; const d = new Date(h.viewed_at*1000); const k = d.toLocaleDateString('en-US',{year:'numeric',month:'short'}); months[k]=(months[k]||0)+1; });
+    const monthEntries = Object.entries(months).sort((a,b)=>b[1]-a[1]).slice(0,10);
+    if (monthEntries.length > 0) {
+      const maxM = monthEntries[0][1];
+      cards.push(`<div class="stat-card"><div class="stat-card-title">Most Active Months</div><div class="bar-chart-row">${monthEntries.map(([m,c])=>`<div class="bar-row"><div class="bar-label">${m}</div><div class="bar-track"><div class="bar-fill" style="width:${(c/maxM*100).toFixed(1)}%"></div></div><div class="bar-count">${fmtNum(c)} plays</div></div>`).join('')}</div></div>`);
+    }
+  }
+
+  grid.innerHTML = cards.join('');
+}
+
+// ── Modal ──
+function openModal(item) {
+  document.getElementById('modal-type').textContent = TYPE_MAP[item.metadata_type] || 'Media Item';
+  document.getElementById('modal-title').textContent = item.title || 'Untitled';
+
+  // Breadcrumb for episodes, seasons, tracks, albums
+  const breadcrumbEl = document.getElementById('modal-breadcrumb');
+  if (item.metadata_type == 4 || item.metadata_type == 3) {
+    const ancestry = safeQuery(`
+      SELECT
+        s.title         AS show_title,
+        s.id            AS show_id,
+        seas."index"    AS season_num,
+        ep."index"      AS ep_num
+      FROM metadata_items ep
+      LEFT JOIN metadata_items seas ON seas.id = ep.parent_id
+      LEFT JOIN metadata_items s    ON s.id    = seas.parent_id
+      WHERE ep.id = ${item.id}
+    `);
+    if (ancestry[0] && ancestry[0].values[0]) {
+      const [showTitle, showId, seasonNum, epNum] = ancestry[0].values[0];
+      const parts = [];
+      if (showTitle) parts.push(`<a class="breadcrumb-link" data-id="${showId}">${showTitle.replace(/</g,'&lt;')}</a>`);
+      if (seasonNum != null) parts.push(`Season ${seasonNum}`);
+      if (epNum != null && item.metadata_type == 4) parts.push(`Episode ${epNum}`);
+      breadcrumbEl.innerHTML = parts.join(' <span style="opacity:0.4">›</span> ');
+      breadcrumbEl.style.display = parts.length ? '' : 'none';
+      breadcrumbEl.querySelectorAll('.breadcrumb-link').forEach(a => {
+        a.addEventListener('click', () => openModalById(parseInt(a.dataset.id)));
+      });
+    } else {
+      breadcrumbEl.style.display = 'none';
+    }
+  } else if (item.metadata_type == 10) {
+    // Track -> Album -> Artist
+    const ancestry = safeQuery(`
+      SELECT album.title, album.id, artist.title, artist.id
+      FROM metadata_items track
+      LEFT JOIN metadata_items album  ON album.id  = track.parent_id
+      LEFT JOIN metadata_items artist ON artist.id = album.parent_id
+      WHERE track.id = ${item.id}
+    `);
+    if (ancestry[0] && ancestry[0].values[0]) {
+      const [albumTitle, albumId, artistTitle, artistId] = ancestry[0].values[0];
+      const parts = [];
+      if (artistTitle) parts.push(`<a class="breadcrumb-link" data-id="${artistId}">${artistTitle.replace(/</g,'&lt;')}</a>`);
+      if (albumTitle) parts.push(`<a class="breadcrumb-link" data-id="${albumId}">${albumTitle.replace(/</g,'&lt;')}</a>`);
+      breadcrumbEl.innerHTML = parts.join(' <span style="opacity:0.4">›</span> ');
+      breadcrumbEl.style.display = parts.length ? '' : 'none';
+      breadcrumbEl.querySelectorAll('.breadcrumb-link').forEach(a => {
+        a.addEventListener('click', () => openModalById(parseInt(a.dataset.id)));
+      });
+    } else {
+      breadcrumbEl.style.display = 'none';
+    }
+  } else if (item.metadata_type == 9) {
+    // Album -> Artist
+    const ancestry = safeQuery(`
+      SELECT artist.title, artist.id
+      FROM metadata_items album
+      LEFT JOIN metadata_items artist ON artist.id = album.parent_id
+      WHERE album.id = ${item.id}
+    `);
+    if (ancestry[0] && ancestry[0].values[0]) {
+      const [artistTitle, artistId] = ancestry[0].values[0];
+      if (artistTitle) {
+        breadcrumbEl.innerHTML = `<a class="breadcrumb-link" data-id="${artistId}">${artistTitle.replace(/</g,'&lt;')}</a>`;
+        breadcrumbEl.style.display = '';
+        breadcrumbEl.querySelectorAll('.breadcrumb-link').forEach(a => {
+          a.addEventListener('click', () => openModalById(parseInt(a.dataset.id)));
+        });
+      } else {
+        breadcrumbEl.style.display = 'none';
+      }
+    } else {
+      breadcrumbEl.style.display = 'none';
+    }
+  } else {
+    breadcrumbEl.style.display = 'none';
+  }
+
+  // Poster: TMDB (async, if API key) → Plex local HTTP URL → placeholder
+  const posterEl = document.getElementById('modal-poster');
+
+  function setPoster(url) {
+    if (url && /^https?:\/\//.test(url)) {
+      const img = document.createElement('img');
+      img.src = url;
+      img.alt = 'Poster';
+      img.style.cssText = 'width:120px;height:180px;object-fit:cover;border-radius:3px;border:1px solid var(--border2);display:block;';
+      img.onerror = function() {
+        posterEl.innerHTML = '<div class="modal-poster-placeholder">◈</div>';
+      };
+      posterEl.innerHTML = '';
+      posterEl.appendChild(img);
+    } else {
+      posterEl.innerHTML = '<div class="modal-poster-placeholder">◈</div>';
+    }
+  }
+
+  function setShimmer() {
+    posterEl.innerHTML = '<div class="modal-poster-loading"></div>';
+  }
+
+  function fetchThumbForId(id) {
+    if (!window._thumbCols) {
+      const pragma = safeQuery("PRAGMA table_info(metadata_items)");
+      const names = pragma[0] ? pragma[0].values.map(r => r[1]) : [];
+      window._thumbCols = ['user_thumb_url','user_art_url','hash'].filter(c => names.includes(c));
+    }
+    if (window._thumbCols.length === 0) return null;
+    try {
+      const colRes = safeQuery('SELECT ' + window._thumbCols.join(',') + ' FROM metadata_items WHERE id = ?', [id]);
+      if (colRes[0] && colRes[0].values[0]) {
+        for (const v of colRes[0].values[0]) {
+          if (v && typeof v === 'string' && v.startsWith('http')) return v;
+        }
+      }
+    } catch(e) {}
+    return null;
+  }
+
+  // ── Art / Poster resolution ──────────────────────────────────────────────
+  // Movies / TV:  TMDB (API key required, saved in Settings)
+  // Albums:       Cover Art Archive by MBID → MusicBrainz search → CAA fallback
+  // Tracks:       same as album (walk to parent album)
+  // Artists:      MusicBrainz artist lookup → first release-group image via CAA
+  // Falls back to any Plex HTTP thumb URL, then the ◈ placeholder.
+
+  if (!window._posterCache) window._posterCache = {};
+
+  // ── TMDB (movies & TV) ────────────────────────────────────────────────────
+
+  function getTmdbTarget(it) {
+    const t = it.metadata_type;
+    if (t === 1) return { tmdbId: (extIdMap[it.id] || {}).tmdb, title: it.title, year: it.year, mediaType: 'movie' };
+    if (t === 2) return { tmdbId: (extIdMap[it.id] || {}).tmdb, title: it.title, year: it.year, mediaType: 'tv' };
+    if (t === 3) {
+      if (it.parent_id) {
+        const r = safeQuery('SELECT id, title, year FROM metadata_items WHERE id = ? LIMIT 1', [it.parent_id]);
+        if (r[0] && r[0].values[0]) {
+          const [sid, stitle, syear] = r[0].values[0];
+          return { tmdbId: (extIdMap[sid] || {}).tmdb, title: stitle, year: syear, mediaType: 'tv' };
+        }
+      }
+      return { tmdbId: null, title: it.parent_title || it.title, year: it.year, mediaType: 'tv' };
+    }
+    if (t === 4) {
+      if (it.grandparent_id) {
+        const r = safeQuery('SELECT id, title, year FROM metadata_items WHERE id = ? LIMIT 1', [it.grandparent_id]);
+        if (r[0] && r[0].values[0]) {
+          const [sid, stitle, syear] = r[0].values[0];
+          return { tmdbId: (extIdMap[sid] || {}).tmdb, title: stitle, year: syear, mediaType: 'tv' };
+        }
+      }
+      if (it.parent_id) {
+        const pr = safeQuery('SELECT parent_id FROM metadata_items WHERE id = ? LIMIT 1', [it.parent_id]);
+        if (pr[0] && pr[0].values[0] && pr[0].values[0][0]) {
+          const gid = pr[0].values[0][0];
+          const gr = safeQuery('SELECT id, title, year FROM metadata_items WHERE id = ? LIMIT 1', [gid]);
+          if (gr[0] && gr[0].values[0]) {
+            const [sid, stitle, syear] = gr[0].values[0];
+            return { tmdbId: (extIdMap[sid] || {}).tmdb, title: stitle, year: syear, mediaType: 'tv' };
+          }
+        }
+      }
+      return { tmdbId: null, title: it.grandparent_title || it.parent_title || it.title, year: it.year, mediaType: 'tv' };
+    }
+    return null; // music handled separately
+  }
+
+  async function fetchTmdbPoster(target) {
+    const apiKey = (window._tmdbApiKey || '').trim();
+    if (!apiKey || !target) return null;
+    const { tmdbId, title, year, mediaType } = target;
+    if (tmdbId) {
+      const ck = 'id:' + mediaType + ':' + tmdbId;
+      if (window._posterCache[ck] !== undefined) return window._posterCache[ck];
+      try {
+        const r = await fetch('https://api.themoviedb.org/3/' + mediaType + '/' + tmdbId + '/images?api_key=' + apiKey + '&include_image_language=en,null');
+        if (r.ok) {
+          const d = await r.json();
+          const path = (d.posters || []).length ? d.posters[0].file_path : null;
+          const url = path ? 'https://image.tmdb.org/t/p/w300' + path : null;
+          return (window._posterCache[ck] = url);
+        }
+      } catch(e) {}
+      return (window._posterCache[ck] = null);
+    }
+    if (!title) return null;
+    const ck = 'search:' + mediaType + ':' + title + ':' + (year || '');
+    if (window._posterCache[ck] !== undefined) return window._posterCache[ck];
+    try {
+      const q = encodeURIComponent(title);
+      const yp = year ? '&year=' + year : '';
+      const ep = mediaType === 'tv' ? 'search/tv' : 'search/movie';
+      const r = await fetch('https://api.themoviedb.org/3/' + ep + '?api_key=' + apiKey + '&query=' + q + yp + '&page=1');
+      if (r.ok) {
+        const d = await r.json();
+        const path = (d.results || []).length && d.results[0].poster_path ? d.results[0].poster_path : null;
+        const url = path ? 'https://image.tmdb.org/t/p/w300' + path : null;
+        return (window._posterCache[ck] = url);
+      }
+    } catch(e) {}
+    return (window._posterCache[ck] = null);
+  }
+
+  // ── Cover Art Archive (albums & tracks — no API key needed) ──────────────
+
+  // Resolve album context for a given item (album itself, or track→album).
+  // Returns { mbid, albumTitle, artistTitle } — any may be null.
+  function getAlbumContext(it) {
+    const t = it.metadata_type;
+    if (t === 9) {
+      // Album: MBID may be on this item; artist is parent
+      const mbid = (extIdMap[it.id] || {}).musicbrainz || null;
+      return { mbid, albumTitle: it.title, artistTitle: it.parent_title || null };
+    }
+    if (t === 10) {
+      // Track: walk to parent album
+      if (it.parent_id) {
+        const r = safeQuery('SELECT id, title FROM metadata_items WHERE id = ? LIMIT 1', [it.parent_id]);
+        if (r[0] && r[0].values[0]) {
+          const [aid, atitle] = r[0].values[0];
+          const mbid = (extIdMap[aid] || {}).musicbrainz || null;
+          const artistTitle = it.grandparent_title || null;
+          return { mbid, albumTitle: atitle, artistTitle };
+        }
+      }
+      return { mbid: (extIdMap[it.id] || {}).musicbrainz || null, albumTitle: it.parent_title || it.title, artistTitle: it.grandparent_title || null };
+    }
+    return null;
+  }
+
+  // Fetch album art from Cover Art Archive by release MBID (no auth needed).
+  // CAA redirects to the actual image; we use the direct thumbnail URL.
+  async function fetchCaaDirect(mbid) {
+    if (!mbid) return null;
+    const ck = 'caa:' + mbid;
+    if (window._posterCache[ck] !== undefined) return window._posterCache[ck];
+    // CAA's /release/{mbid}/front-250 redirects directly to the image.
+    // We use the JSON endpoint to get a stable URL and handle 404 gracefully.
+    try {
+      const r = await fetch('https://coverartarchive.org/release/' + mbid, {
+        headers: { 'Accept': 'application/json' }
+      });
+      if (r.ok) {
+        const d = await r.json();
+        const images = d.images || [];
+        const front = images.find(i => i.front) || images[0] || null;
+        const url = front ? (front.thumbnails && (front.thumbnails['250'] || front.thumbnails.small)) || front.image : null;
+        return (window._posterCache[ck] = url || null);
+      }
+    } catch(e) {}
+    return (window._posterCache[ck] = null);
+  }
+
+  // Search MusicBrainz for a release by album+artist title, return first MBID.
+  async function searchMbRelease(albumTitle, artistTitle) {
+    if (!albumTitle) return null;
+    const ck = 'mbsearch:' + albumTitle + ':' + (artistTitle || '');
+    if (window._posterCache[ck] !== undefined) return window._posterCache[ck];
+    try {
+      let q = 'release:"' + albumTitle.replace(/"/g, '') + '"';
+      if (artistTitle) q += ' AND artist:"' + artistTitle.replace(/"/g, '') + '"';
+      const r = await fetch(
+        'https://musicbrainz.org/ws/2/release/?query=' + encodeURIComponent(q) + '&limit=1&fmt=json',
+        { headers: { 'User-Agent': 'PlexArchiveExplorer/1.0 (local)' } }
+      );
+      if (r.ok) {
+        const d = await r.json();
+        const mbid = (d.releases || []).length ? d.releases[0].id : null;
+        return (window._posterCache[ck] = mbid);
+      }
+    } catch(e) {}
+    return (window._posterCache[ck] = null);
+  }
+
+  // Full album art fetch: MBID direct → MB search → CAA → null
+  async function fetchAlbumArt(ctx) {
+    if (!ctx) return null;
+    // 1. Try direct MBID on the album
+    if (ctx.mbid) {
+      const url = await fetchCaaDirect(ctx.mbid);
+      if (url) return url;
+    }
+    // 2. Search MB for the release, get MBID, try CAA
+    const searchMbid = await searchMbRelease(ctx.albumTitle, ctx.artistTitle);
+    if (searchMbid && searchMbid !== ctx.mbid) {
+      const url = await fetchCaaDirect(searchMbid);
+      if (url) return url;
+    }
+    return null;
+  }
+
+  // ── Artist images (MusicBrainz release-group → CAA) ─────────────────────
+
+  async function fetchArtistArt(it) {
+    // Strategy: find the artist's most popular release group via MB,
+    // then get the release-group front image from CAA.
+    if (!it.title) return null;
+    const ck = 'artist:' + it.title;
+    if (window._posterCache[ck] !== undefined) return window._posterCache[ck];
+    try {
+      // Get artist MBID first
+      const artistMbid = (extIdMap[it.id] || {}).musicbrainz || null;
+      let rgMbid = null;
+      if (artistMbid) {
+        // Fetch release groups for this artist
+        const r = await fetch(
+          'https://musicbrainz.org/ws/2/release-group?artist=' + artistMbid + '&type=album&limit=5&fmt=json',
+          { headers: { 'User-Agent': 'PlexArchiveExplorer/1.0 (local)' } }
+        );
+        if (r.ok) {
+          const d = await r.json();
+          const rgs = (d['release-groups'] || []);
+          if (rgs.length) rgMbid = rgs[0].id;
+        }
+      } else {
+        // Search MB for the artist by name, get first album release group
+        const r = await fetch(
+          'https://musicbrainz.org/ws/2/artist/?query=artist:"' + encodeURIComponent(it.title.replace(/"/g,'')) + '"&limit=1&fmt=json',
+          { headers: { 'User-Agent': 'PlexArchiveExplorer/1.0 (local)' } }
+        );
+        if (r.ok) {
+          const d = await r.json();
+          const artists = d.artists || [];
+          if (artists.length) {
+            const mbid = artists[0].id;
+            const r2 = await fetch(
+              'https://musicbrainz.org/ws/2/release-group?artist=' + mbid + '&type=album&limit=5&fmt=json',
+              { headers: { 'User-Agent': 'PlexArchiveExplorer/1.0 (local)' } }
+            );
+            if (r2.ok) {
+              const d2 = await r2.json();
+              const rgs = (d2['release-groups'] || []);
+              if (rgs.length) rgMbid = rgs[0].id;
+            }
+          }
+        }
+      }
+      if (rgMbid) {
+        // Fetch release-group art from CAA
+        const r = await fetch('https://coverartarchive.org/release-group/' + rgMbid, {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (r.ok) {
+          const d = await r.json();
+          const images = d.images || [];
+          const front = images.find(i => i.front) || images[0] || null;
+          const url = front ? (front.thumbnails && (front.thumbnails['250'] || front.thumbnails.small)) || front.image : null;
+          if (url) return (window._posterCache[ck] = url);
+        }
+      }
+    } catch(e) {}
+    return (window._posterCache[ck] = null);
+  }
+
+  // ── Plex local thumb fallback ─────────────────────────────────────────────
+
+  function plexThumb(it) {
+    let u = fetchThumbForId(it.id);
+    if (!u && it.parent_id) u = fetchThumbForId(it.parent_id);
+    if (!u && it.grandparent_id) u = fetchThumbForId(it.grandparent_id);
+    return u || null;
+  }
+
+  // ── Orchestrate ───────────────────────────────────────────────────────────
+
+  const mediaType = item.metadata_type;
+  const hasApiKey = !!(window._tmdbApiKey || '').trim();
+
+  if ([1, 2, 3, 4].includes(mediaType)) {
+    // Movies & TV: use TMDB if key present
+    const tmdbTarget = getTmdbTarget(item);
+    if (tmdbTarget && hasApiKey) {
+      setShimmer();
+      fetchTmdbPoster(tmdbTarget).then(url => setPoster(url || plexThumb(item)));
+    } else {
+      setPoster(plexThumb(item));
+    }
+  } else if (mediaType === 9 || mediaType === 10) {
+    // Album or Track: Cover Art Archive (no key needed)
+    const ctx = getAlbumContext(item);
+    setShimmer();
+    fetchAlbumArt(ctx).then(url => setPoster(url || plexThumb(item)));
+  } else if (mediaType === 8) {
+    // Artist: MusicBrainz release-group → CAA
+    setShimmer();
+    fetchArtistArt(item).then(url => setPoster(url || plexThumb(item)));
+  } else {
+    setPoster(plexThumb(item));
+  }
+
+  // Metadata fields — build context-aware field list
+  const fields = [];
+
+  // Parent context rows (clickable links)
+  // Episode (4): grandparent is the Show/Series (parent is Season)
+  if (item.metadata_type == 4) {
+    // Grandparent = show; query live in case grandparent_id/title weren't populated
+    const epAncestry = safeQuery(`
+      SELECT s.id, s.title FROM metadata_items ep
+      LEFT JOIN metadata_items seas ON seas.id = ep.parent_id
+      LEFT JOIN metadata_items s ON s.id = seas.parent_id
+      WHERE ep.id = ${item.id} AND s.id IS NOT NULL LIMIT 1
+    `);
+    if (epAncestry[0] && epAncestry[0].values[0]) {
+      const [sid, stitle] = epAncestry[0].values[0];
+      fields.push(['Series', `<a class="modal-parent-link" onclick="openModalById(${sid})">${(stitle||'Unknown Series').replace(/</g,'&lt;')}</a>`]);
+    } else if (item.grandparent_title && item.grandparent_id) {
+      fields.push(['Series', `<a class="modal-parent-link" onclick="openModalById(${item.grandparent_id})">${(item.grandparent_title||'').replace(/</g,'&lt;')}</a>`]);
+    }
+  }
+  // Season (3): parent is the Show/Series
+  if (item.metadata_type == 3) {
+    const seasAncestry = safeQuery(`
+      SELECT s.id, s.title FROM metadata_items seas
+      LEFT JOIN metadata_items s ON s.id = seas.parent_id
+      WHERE seas.id = ${item.id} AND s.id IS NOT NULL LIMIT 1
+    `);
+    if (seasAncestry[0] && seasAncestry[0].values[0]) {
+      const [sid, stitle] = seasAncestry[0].values[0];
+      fields.push(['Series', `<a class="modal-parent-link" onclick="openModalById(${sid})">${(stitle||'Unknown Series').replace(/</g,'&lt;')}</a>`]);
+    } else if (item.parent_title && item.parent_id) {
+      fields.push(['Series', `<a class="modal-parent-link" onclick="openModalById(${item.parent_id})">${(item.parent_title||'').replace(/</g,'&lt;')}</a>`]);
+    }
+  }
+  // Track (10): show Album, then Artist
+  if (item.metadata_type == 10) {
+    if (item.parent_title && item.parent_id) {
+      fields.push(['Album', `<a class="modal-parent-link" onclick="openModalById(${item.parent_id})">${(item.parent_title||'').replace(/</g,'&lt;')}</a>`]);
+    }
+    if (item.grandparent_title && item.grandparent_id) {
+      fields.push(['Artist', `<a class="modal-parent-link" onclick="openModalById(${item.grandparent_id})">${(item.grandparent_title||'').replace(/</g,'&lt;')}</a>`]);
+    }
+  }
+  // Album (9): show Artist
+  if (item.metadata_type == 9 && item.parent_title && item.parent_id) {
+    fields.push(['Artist', `<a class="modal-parent-link" onclick="openModalById(${item.parent_id})">${(item.parent_title||'').replace(/</g,'&lt;')}</a>`]);
+  }
+
+  // Episode count for Shows (type 2) and Seasons (type 3)
+  let episodeCount = null;
+  if (item.metadata_type == 2) {
+    const epCountRes = safeQuery(`
+      SELECT COUNT(*) FROM metadata_items ep
+      JOIN metadata_items seas ON seas.id = ep.parent_id
+      WHERE seas.parent_id = ${item.id} AND ep.metadata_type = 4
+    `);
+    if (epCountRes[0] && epCountRes[0].values[0]) episodeCount = epCountRes[0].values[0][0];
+  }
+  if (item.metadata_type == 3) {
+    const seasEpRes = safeQuery(`
+      SELECT COUNT(*) FROM metadata_items WHERE parent_id = ${item.id} AND metadata_type = 4
+    `);
+    if (seasEpRes[0] && seasEpRes[0].values[0]) episodeCount = seasEpRes[0].values[0][0];
+  }
+
+  fields.push(['Year', item.year || '—']);
+  if (episodeCount !== null) fields.push(['Episodes', fmtNum(episodeCount)]);
+  fields.push(['Rating', item.rating ? Number(item.rating).toFixed(1) + ' / 10' : '—']);
+  fields.push(['Duration', fmtDuration(item.duration)]);
+  fields.push(['Date Added', fmtDate(item.added_at || item.created_at)]);
+  fields.push(['Last Updated', fmtDate(item.updated_at)]);
+  fields.push(['Released', item.originally_available_at ? (typeof item.originally_available_at === 'string' ? item.originally_available_at.split('T')[0] : fmtDate(item.originally_available_at)) : '—']);
+
+  document.getElementById('modal-grid').innerHTML = fields.map(([l,v]) => `<div class="modal-field"><div class="modal-field-label">${l}</div><div class="modal-field-value">${v}</div></div>`).join('');
+
+  // Genres
+  const genres = item.genres || [];
+  document.getElementById('modal-genres').innerHTML = genres.length
+    ? genres.map(g => `<span class="genre-tag">${g}</span>`).join('')
+    : '';
+
+  // External links (#5)
+  const extLinks = buildExtLinks(item.id);
+  const linkHtml = extLinks.length > 0 ? extLinks.join('') : buildSearchLink(item);
+  document.getElementById('modal-ext-links').innerHTML = linkHtml;
+
+  // Summary
+  const summaryEl = document.getElementById('modal-summary');
+  if (item.summary) { summaryEl.textContent = item.summary; summaryEl.style.display = 'block'; }
+  else { summaryEl.style.display = 'none'; }
+
+  // Cast & Crew
+  const castSection = document.getElementById('modal-cast-section');
+  const castEl = document.getElementById('modal-cast');
+  const castResult = safeQuery(`
+    SELECT t.tag, t.tag_type
+    FROM taggings tg
+    JOIN tags t ON tg.tag_id = t.id
+    WHERE tg.metadata_item_id = ${item.id} AND t.tag_type IN (4, 5, 6)
+    ORDER BY t.tag_type, tg."index"
+    LIMIT 60
+  `);
+  if (castResult[0] && castResult[0].values.length > 0) {
+    castSection.style.display = 'block';
+    const roleLabels = { 4: 'Director', 5: 'Writer', 6: 'Actor' };
+    const groups = { 4: [], 5: [], 6: [] };
+    castResult[0].values.forEach(([name, type]) => { if (groups[type]) groups[type].push(name); });
+    let html = '';
+    for (const [type, names] of Object.entries(groups)) {
+      if (!names.length) continue;
+      const label = roleLabels[type];
+      html += `<div style="margin-bottom:12px">
+        <div style="font-family:'IBM Plex Mono',monospace;font-size:9px;letter-spacing:0.12em;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">${label}s</div>
+        <div class="modal-people">
+          ${names.map(n => `<span class="person-pill" data-person-name="${n.replace(/"/g,'&quot;')}" data-person-type="${type}" data-person-role="${label}">${n}<span class="person-pill-role">${label}</span></span>`).join('')}
+        </div>
+      </div>`;
+    }
+    castEl.innerHTML = html;
+
+    // Attach listeners after rendering (avoids all inline onclick quoting issues)
+    castEl.querySelectorAll('.person-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        applyPersonFilter(pill.dataset.personName, parseInt(pill.dataset.personType), pill.dataset.personRole);
+      });
+    });
+  } else {
+    castSection.style.display = 'none';
+  }
+
+  // Viewing history (#6)
+  const histSection = document.getElementById('modal-history-section');
+  const histList = document.getElementById('modal-history-list');
+  const itemViews = allHistory.filter(h => {
+    const titleMatch = (h.title||'').toLowerCase() === (item.title||'').toLowerCase();
+    const grandMatch = h.grandparent_title && (h.grandparent_title||'').toLowerCase() === (item.title||'').toLowerCase();
+    return titleMatch || grandMatch;
+  });
+  if (itemViews.length > 0) {
+    histSection.style.display = 'block';
+    histList.innerHTML = itemViews.slice(0, 20).map(h =>
+      `<div class="view-history-row">
+        <div class="view-history-date">${fmtDate(h.viewed_at)}</div>
+        <div class="view-history-count">${h.grandparent_title ? h.grandparent_title : 'Watched'}</div>
+      </div>`
+    ).join('') + (itemViews.length > 20 ? `<div class="view-history-empty">+${itemViews.length - 20} more plays</div>` : '');
+  } else {
+    histSection.style.display = 'none';
+  }
+
+  // Related titles (#4)
+  const relSection = document.getElementById('modal-related-section');
+  const relList = document.getElementById('modal-related-list');
+  const relResult = safeQuery(`
+    SELECT r.related_metadata_item_id, mi.title, mi.year, mi.metadata_type
+    FROM metadata_relations r
+    JOIN metadata_items mi ON r.related_metadata_item_id = mi.id
+    WHERE r.metadata_item_id = ${item.id}
+    LIMIT 10
+  `);
+  // Also find items in same series (same parent)
+  const sameSeriesResult = item.metadata_type == 4 ? safeQuery(`
+    SELECT id, title, year, metadata_type
+    FROM metadata_items
+    WHERE parent_id = (SELECT parent_id FROM metadata_items WHERE id = ${item.id})
+      AND id != ${item.id}
+    LIMIT 8
+  `) : [];
+
+  const relItems = [];
+  if (relResult[0]) relResult[0].values.forEach(([id, title, year, type]) => relItems.push({id, title, year, type}));
+  if (sameSeriesResult[0]) sameSeriesResult[0].values.forEach(([id, title, year, type]) => { if (!relItems.find(r=>r.id===id)) relItems.push({id, title, year, type}); });
+
+  if (relItems.length > 0) {
+    relSection.style.display = 'block';
+    relList.innerHTML = relItems.map(r => `
+      <div class="related-item" onclick="openModalById(${r.id})">
+        ${typeBadge(r.type)}
+        <div class="related-title">${r.title || 'Untitled'}</div>
+        <div class="related-year">${r.year || ''}</div>
+      </div>`
+    ).join('');
+  } else {
+    relSection.style.display = 'none';
+  }
+
+  // Artist Albums section (item 4 — when viewing an Artist, show all albums)
+  const albumsSection = document.getElementById('modal-albums-section');
+  const albumsList = document.getElementById('modal-albums-list');
+  if (item.metadata_type == 8) {
+    const albumsResult = safeQuery(`
+      SELECT id, title, year, metadata_type
+      FROM metadata_items
+      WHERE parent_id = ${item.id} AND metadata_type = 9
+      ORDER BY year, title
+      LIMIT 100
+    `);
+    if (albumsResult[0] && albumsResult[0].values.length > 0) {
+      albumsSection.style.display = 'block';
+      albumsList.innerHTML = albumsResult[0].values.map(([id, title, year, type]) => `
+        <div class="related-item" onclick="openModalById(${id})">
+          ${typeBadge(type)}
+          <div class="related-title">${title || 'Untitled'}</div>
+          <div class="related-year">${year || ''}</div>
+        </div>`
+      ).join('');
+    } else {
+      albumsSection.style.display = 'none';
+    }
+  } else {
+    albumsSection.style.display = 'none';
+  }
+
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function openModalById(id) {
+  const item = allMedia.find(m => m.id === id || m.id === String(id));
+  if (item) openModal(item);
+}
+
+document.getElementById('modal-close').addEventListener('click', closeModal);
+document.getElementById('modal-overlay').addEventListener('click', e => { if (e.target === document.getElementById('modal-overlay')) closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+function closeModal() { document.getElementById('modal-overlay').classList.remove('open'); }
+
+// ── Tabs ──
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+// ── Reset ──
+// ── Config modal ──
+(function() {
+  const saved = localStorage.getItem('plex-explorer-tmdb-key') || '';
+  window._tmdbApiKey = saved;
+
+  const overlay   = document.getElementById('config-overlay');
+  const openBtn   = document.getElementById('config-btn');
+  const closeBtn  = document.getElementById('config-close');
+  const input     = document.getElementById('config-tmdb-key');
+  const toggleBtn = document.getElementById('config-tmdb-toggle');
+  const statusEl  = document.getElementById('config-tmdb-status');
+  const statusTxt = document.getElementById('config-tmdb-status-text');
+  const saveBtn   = document.getElementById('config-save-btn');
+
+  function setStatus(state, text) {
+    statusEl.className = 'config-status ' + state;
+    statusTxt.textContent = text;
+    if (!statusEl.querySelector('.config-status-dot')) {
+      const d = document.createElement('div'); d.className = 'config-status-dot'; statusEl.prepend(d);
+    }
+  }
+
+  function syncInputStyle() { input.classList.toggle('has-value', input.value.trim().length > 0); }
+
+  function openConfig() {
+    input.value = window._tmdbApiKey || '';
+    syncInputStyle();
+    setMasked(true); // always re-mask on open
+    setStatus(window._tmdbApiKey ? 'ok' : 'idle', window._tmdbApiKey ? 'Key saved — posters active' : 'No key saved');
+    overlay.classList.add('open');
+    openBtn.classList.add('active');
+    setTimeout(() => input.focus(), 80);
+  }
+
+  function closeConfig() {
+    overlay.classList.remove('open');
+    openBtn.classList.remove('active');
+  }
+
+  openBtn.addEventListener('click', openConfig);
+  closeBtn.addEventListener('click', closeConfig);
+  overlay.addEventListener('click', e => { if (e.target === overlay) closeConfig(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && overlay.classList.contains('open')) closeConfig();
+  });
+
+  // Start masked; reset to masked whenever modal opens
+  function setMasked(mask) {
+    input.classList.toggle('masked', mask);
+    toggleBtn.innerHTML = mask
+      ? '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>'
+      : '<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+    toggleBtn.title = mask ? 'Reveal key' : 'Hide key';
+    toggleBtn.setAttribute('aria-label', mask ? 'Reveal API key' : 'Hide API key');
+  }
+  setMasked(true); // default: masked
+
+  toggleBtn.addEventListener('click', () => setMasked(!input.classList.contains('masked')));
+
+  input.addEventListener('input', syncInputStyle);
+
+  async function verifyAndSave() {
+    const key = input.value.trim();
+    if (!key) {
+      window._tmdbApiKey = '';
+      localStorage.removeItem('plex-explorer-tmdb-key');
+      window._posterCache = {};
+      setStatus('idle', 'Key cleared');
+      saveBtn.disabled = false;
+      return;
+    }
+    setStatus('checking', 'Verifying key…');
+    saveBtn.disabled = true;
+    try {
+      const r = await fetch('https://api.themoviedb.org/3/configuration?api_key=' + encodeURIComponent(key));
+      if (r.ok) {
+        window._tmdbApiKey = key;
+        localStorage.setItem('plex-explorer-tmdb-key', key);
+        window._posterCache = {};
+        setStatus('ok', 'Key verified and saved — posters active');
+      } else if (r.status === 401) {
+        setStatus('error', 'Invalid key — TMDB rejected it (401)');
+      } else {
+        setStatus('error', 'Unexpected response: ' + r.status);
+      }
+    } catch(e) {
+      setStatus('error', 'Network error — check your connection');
+    }
+    saveBtn.disabled = false;
+  }
+
+  saveBtn.addEventListener('click', verifyAndSave);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') verifyAndSave(); });
+
+  // ── Theme toggle ──
+  const themeToggle = document.getElementById('config-theme-toggle');
+
+  function applyTheme(light) {
+    if (light) {
+      document.documentElement.setAttribute('data-theme', 'light');
+      localStorage.setItem('plex-explorer-theme', 'light');
+    } else {
+      document.documentElement.removeAttribute('data-theme');
+      localStorage.setItem('plex-explorer-theme', 'dark');
+    }
+    themeToggle.checked = light;
+  }
+
+  // Sync checkbox to saved state when modal opens
+  const _origOpenConfig = openConfig;
+  openConfig = function() {
+    _origOpenConfig();
+    themeToggle.checked = document.documentElement.getAttribute('data-theme') === 'light';
+  };
+  // Re-bind the button with the wrapped version
+  openBtn.removeEventListener('click', _origOpenConfig);
+  openBtn.addEventListener('click', openConfig);
+
+  themeToggle.addEventListener('change', () => applyTheme(themeToggle.checked));
+})();
+
+// ── How-to modal ──
+(function() {
+  const overlay  = document.getElementById('howto-overlay');
+  const openBtn  = document.getElementById('how-to-btn');
+  const closeBtn = document.getElementById('howto-close');
+  function open()  { overlay.classList.add('open'); }
+  function close() { overlay.classList.remove('open'); }
+  openBtn.addEventListener('click', open);
+  closeBtn.addEventListener('click', close);
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && overlay.classList.contains('open')) close();
+  });
+})();
+
+document.getElementById('reset-btn').addEventListener('click', () => {
+  db = null; allMedia = []; allHistory = []; genreMap = {}; extIdMap = {}; window.allPeopleByType = {}; window.showEpisodeCounts = {}; window.seasonEpisodeCounts = {}; window._thumbCols = null; libChips = []; histChips = []; renderLibChips(); renderHistChips();
+  document.getElementById('app-screen').style.display = 'none';
+  document.getElementById('fp-genre-select') && (document.getElementById('fp-genre-select').innerHTML = '');
+  document.getElementById('file-input').value = '';
+  show('upload-screen');
+});
+</script>
+</body>
+</html>
